@@ -1,0 +1,204 @@
+<div class="d-flex flex-nowrap ix-page">
+  <div class="sidebar-container bg-white shadow-sm flex-shrink-0" style="width: 260px; min-width: 260px;">
+    <app-sidebar></app-sidebar>
+  </div>
+
+  <div class="ix-main">
+    <div class="ix-row ix-between">
+      <div>
+        <h4 class="ix-title"><i class="fa fa-book"></i> होलोग्राम लेखा</h4>
+        <div class="ix-sub">अवधि का होलोग्राम हिसाब: प्रारंभिक स्कंध + प्राप्त − प्रदाय − विकृत/नष्ट = शेष। प्रस्तुत करने के बाद आबकारी अधिकारी सत्यापन करेंगे।</div>
+      </div>
+      @if (ctx?.Installed && !formOpen) {
+        <button type="button" class="ix-btn" (click)="newStatement()"><i class="fa fa-plus"></i> नया विवरण</button>
+      }
+    </div>
+
+    @if (ctx && !ctx.Installed) {
+      <div class="ix-banner ix-mt">होलोग्राम लेखा अभी इंस्टॉल नहीं है। एडमिन से <b>Database/019_Hologram_Account.sql</b> चलवाएँ।</div>
+    }
+
+    @if (ctx?.Installed) {
+      <div class="ix-stats ix-mt">
+        <div class="ix-stat"><i class="fa fa-pencil ix-i-amber"></i><div><span>प्रारूप</span><strong>{{ count(0) }}</strong></div></div>
+        <div class="ix-stat"><i class="fa fa-hourglass-half ix-i-blue"></i><div><span>सत्यापन हेतु लंबित</span><strong>{{ count(1) }}</strong></div></div>
+        <div class="ix-stat"><i class="fa fa-undo ix-i-indigo"></i><div><span>सुधार हेतु लौटाए गए</span><strong>{{ count(3) }}</strong></div></div>
+        <div class="ix-stat"><i class="fa fa-check-circle ix-i-green"></i><div><span>सत्यापित</span><strong>{{ count(2) }}</strong></div></div>
+      </div>
+    }
+
+    <!-- ================= FORM (simple: 3 steps) ================= -->
+    @if (formOpen) {
+      <div class="ix-card">
+        <div class="ha-top">
+          <h5>{{ editId ? 'विवरण #' + editId : 'नया विवरण' }}</h5>
+          <div class="ha-top-fields">
+            @if ((ctx?.Units?.length || 0) > 1) {
+              <label>इकाई
+                <select class="form-control" [(ngModel)]="unitId" (ngModelChange)="onKeyChange()" [disabled]="!!editId">
+                  @for (u of ctx?.Units || []; track u.UnitId) { <option [ngValue]="u.UnitId">{{ u.UnitName }}</option> }
+                </select>
+              </label>
+            } @else if ((ctx?.Units?.length || 0) === 1) {
+              <span class="ha-unit"><i class="fa fa-industry"></i> {{ ctx?.Units?.[0]?.UnitName }}</span>
+            }
+            <label>लेबल
+              <select class="form-control" [(ngModel)]="typeId" (ngModelChange)="onKeyChange()" [disabled]="!!editId">
+                @for (t of types; track t.EALTypeId) { <option [ngValue]="t.EALTypeId">{{ t.Name }}</option> }
+              </select>
+            </label>
+            <label>से <input type="date" class="form-control" [(ngModel)]="from" (change)="prepare()" [max]="today" /></label>
+            <label>तक <input type="date" class="form-control" [(ngModel)]="to" (change)="prepare()" [min]="from" [max]="today" /></label>
+            <button type="button" class="ix-x" (click)="closeForm()" title="बंद करें">&times;</button>
+          </div>
+        </div>
+
+        <div class="ix-card-body">
+          @if (returnedRemark) {
+            <div class="ha-returned"><i class="fa fa-undo"></i> अधिकारी ने सुधार हेतु लौटाया: <b>{{ returnedRemark }}</b></div>
+          }
+          @if (preparing) { <div class="ix-xs">लोड हो रहा है…</div> }
+
+          @if (prep) {
+            <!-- STEP 1: what the unit had -->
+            <div class="hs-step">
+              <div class="hs-no">1</div>
+              <div class="hs-body">
+                <div class="hs-title">आपके पास कितने लेबल थे <span>(अपने आप)</span></div>
+
+                @if (!locked) {
+                  <div class="hs-first">
+                    <b>पहली बार भर रहे हैं</b> – शुरुआत में आपके पास जितने लेबल थे, एक बार भर दें। अगली बार से यह अपने आप आएगा।
+                    <div class="hs-first-grid">
+                      @for (l of lines; track l.PackSizeId) {
+                        <label>बोतल पर लगे · {{ label(l.PackSizeType) }}
+                          <input type="number" min="0" class="ha-in" [ngModel]="l.OpeningAffixed" (ngModelChange)="l.OpeningAffixed = num($event)" />
+                        </label>
+                      }
+                      <label>स्टोर में (बिना लगे)
+                        <input type="number" min="0" class="ha-in" [ngModel]="openingUnaffixed" (ngModelChange)="openingUnaffixed = num($event)" />
+                      </label>
+                    </div>
+                  </div>
+                }
+
+                <div class="hs-cards">
+                  <div class="hs-card"><span>शुरुआत में स्टोर में</span><b>{{ openingUnaffixed | number }}</b><em>बिना लगे लेबल</em></div>
+                  <div class="hs-card"><span>शुरुआत में बोतलों पर</span><b>{{ sum('OpeningAffixed') | number }}</b><em>लगे लेबल (गोदाम में)</em></div>
+                  <div class="hs-card plus"><span>इस अवधि में मिले</span><b>+ {{ received | number }}</b>
+                    <em>@for (r of ranges; track $index) { {{ r.Start }}–{{ r.End }}<br /> } @empty { कोई लेबल जारी नहीं हुआ }</em></div>
+                  <div class="hs-card tot"><span>कुल लेबल</span><b>{{ total | number }}</b><em>शुरुआत + मिले</em></div>
+                </div>
+                @if (locked) { <div class="ix-xs">शुरुआती लेबल पिछले विवरण ({{ prep.PrevPeriodTo | date:'dd/MM/yyyy' }} तक) से लिए गए हैं।</div> }
+              </div>
+            </div>
+
+            <!-- STEP 2: only these are typed -->
+            <div class="hs-step">
+              <div class="hs-no">2</div>
+              <div class="hs-body">
+                <div class="hs-title">इस अवधि में क्या हुआ <span>(सिर्फ़ यही भरना है)</span></div>
+                <table class="ha-t hs-t">
+                  <thead><tr><th>बोतल साइज़</th><th>कितने लेबल बोतलों पर लगाए</th><th>कितनी बोतलें बाहर भेजीं</th><th>कितनी बोतलें टूटीं / खराब</th></tr></thead>
+                  <tbody>
+                    @for (l of lines; track l.PackSizeId) {
+                      <tr>
+                        <td class="l">{{ label(l.PackSizeType) }}</td>
+                        <td><input type="number" min="0" class="ha-in" [ngModel]="l.Affixed" (ngModelChange)="l.Affixed = num($event)" /></td>
+                        <td><input type="number" min="0" class="ha-in" [ngModel]="l.Dispatched" (ngModelChange)="l.Dispatched = num($event)" /></td>
+                        <td><input type="number" min="0" class="ha-in" [ngModel]="l.Damaged" (ngModelChange)="l.Damaged = num($event)" /></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                <div class="hs-dmg">
+                  <label>स्टोर में खराब हुए लेबल (बिना लगे)
+                    <input type="number" min="0" class="ha-in" [ngModel]="damagedUnaffixed" (ngModelChange)="damagedUnaffixed = num($event)" />
+                  </label>
+                  @if (damagedUnaffixed > 0) {
+                    <input class="form-control" maxlength="1000" [(ngModel)]="damagedSerials" placeholder="खराब लेबलों के सिरियल नं. (जैसे 533170101–533170150)" />
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 3: what is left -->
+            <div class="hs-step">
+              <div class="hs-no">3</div>
+              <div class="hs-body">
+                <div class="hs-title">अब कितने लेबल बचे <span>(अपने आप)</span></div>
+                <div class="hs-cards">
+                  <div class="hs-card" [class.neg]="closeUn < 0"><span>स्टोर में (बिना लगे)</span><b>{{ closeUn | number }}</b>
+                    <em>{{ openingUnaffixed + received | number }} − {{ sum('Affixed') + damagedUnaffixed | number }}</em></div>
+                  @for (l of lines; track l.PackSizeId) {
+                    <div class="hs-card" [class.neg]="closeAff(l) < 0"><span>बोतलों पर · {{ label(l.PackSizeType) }}</span><b>{{ closeAff(l) | number }}</b><em>गोदाम में रखी बोतलें</em></div>
+                  }
+                  <div class="hs-card tot"><span>कुल बचे</span><b>{{ closeAffTotal + closeUn | number }}</b><em>कुल − भेजी − खराब</em></div>
+                </div>
+                <div class="ha-flag hs-flag" [class.bad]="!!problem">{{ problem ? '✗ ' + problem : '✓ हिसाब सही है' }}</div>
+              </div>
+            </div>
+
+            <div class="ha-foot">
+              <input class="form-control" maxlength="500" [(ngModel)]="remark" placeholder="टिप्पणी (वैकल्पिक)" />
+              <button type="button" class="ix-btn ghost" [disabled]="saving" (click)="save(false)">प्रारूप सहेजें</button>
+              <button type="button" class="ix-btn green" [disabled]="saving || !!problem" (click)="save(true)">{{ saving ? 'सहेजा जा रहा है…' : 'अधिकारी को भेजें' }}</button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ================= LIST ================= -->
+    @if (ctx?.Installed) {
+      <div class="ix-card">
+        <div class="ix-card-head"><h5>मेरे विवरण</h5><span class="ix-xs">प्रिंट के लिए "देखें" खोलें</span></div>
+        <div class="ix-card-body">
+          <table class="ix-table">
+            <thead><tr><th>#</th><th>अवधि</th><th>इकाई · लेबल प्रकार</th><th class="ix-right">होलोग्राम की प्राप्ति</th><th class="ix-right">मदिरा प्रदाय</th>
+              <th class="ix-right">शेष बचे होलोग्राम (चस्पा / बिना चस्पा)</th><th>स्थिति</th><th></th></tr></thead>
+            <tbody>
+              @for (a of list; track a.AccountId) {
+                <tr>
+                  <td>{{ a.AccountId }}</td>
+                  <td class="ix-nowrap">{{ a.PeriodFrom | date:'dd/MM/yyyy' }} – {{ a.PeriodTo | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ a.BottlingUnitName || '—' }}<div class="ix-xs">{{ a.EALTypeName }}</div></td>
+                  <td class="ix-right">{{ a.Received | number }}</td>
+                  <td class="ix-right">{{ a.Dispatched | number }}</td>
+                  <td class="ix-right">{{ a.ClosingAffixed | number }} / {{ a.ClosingUnaffixed | number }}</td>
+                  <td><span class="ha-st" [attr.data-s]="a.Status">{{ statusHi(a.Status) }}</span>
+                    @if (a.Status === 3 && a.OfficerRemark) { <div class="ix-xs" style="color:#b91c1c">{{ a.OfficerRemark }}</div> }</td>
+                  <td class="ix-right ix-nowrap">
+                    <button type="button" class="ix-btn ghost sm" (click)="open(a)">देखें</button>
+                    @if (a.Status === 0 || a.Status === 3) {
+                      <button type="button" class="ix-btn sm" style="margin-left:6px" (click)="edit(a)">{{ a.Status === 3 ? 'सुधार करें' : 'संपादित करें' }}</button>
+                    }
+                    @if (a.Status === 0) { <button type="button" class="ix-btn red sm" style="margin-left:6px" (click)="remove(a)">हटाएँ</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" style="text-align:center; padding:28px; color:#94a3b8;">{{ loadingList ? 'लोड हो रहा है…' : 'अभी कोई विवरण नहीं है। "नया विवरण" से शुरू करें।' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- view -->
+@if (view) {
+  <div class="ix-backdrop" (click)="view = null"></div>
+  <div class="ix-dialog ha-dialog">
+    <div class="ix-dialog-head">
+      <h6>होलोग्राम लेखा #{{ view.Account.AccountId }} <span class="ha-st" [attr.data-s]="view.Account.Status">{{ statusHi(view.Account.Status) }}</span></h6>
+      <button type="button" class="ix-x" (click)="view = null">&times;</button>
+    </div>
+    <div class="ix-dialog-body"><app-hologram-account-sheet [d]="view"></app-hologram-account-sheet></div>
+    <div class="ix-dialog-foot">
+      <button type="button" class="ix-btn ghost" (click)="view = null">बंद करें</button>
+      <button type="button" class="ix-btn" (click)="print()"><i class="fa fa-print"></i> प्रिंट</button>
+    </div>
+  </div>
+}

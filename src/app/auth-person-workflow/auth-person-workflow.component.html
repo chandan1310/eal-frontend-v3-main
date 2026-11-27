@@ -1,0 +1,131 @@
+<div class="d-flex flex-row apw-page">
+  <div class="containerSide"><app-sidebar></app-sidebar></div>
+
+  <div class="container-fluid px-4 py-4 flex-grow-1" style="max-width: calc(100% - 15px);">
+    <!-- header -->
+    <div class="apw-card apw-head">
+      <div>
+        <h5 class="fw-bold mb-1"><i class="fa fa-id-card me-2 text-primary"></i> Auth Person Verification Workflow</h5>
+        <div class="small text-muted">Who verifies a new authorised person, in which order. Last level verifies = person becomes Active.</div>
+        @if (cfg?.Installed) {
+        <div class="apw-chain mt-3">
+          <span class="apw-chip start">Supplier adds</span>
+          @for (l of activeLevels; track l.LevelId) { <span class="apw-arrow">→</span><span class="apw-chip">{{ l.LevelName }}</span> }
+          <span class="apw-arrow">→</span><span class="apw-chip end">Active</span>
+        </div>
+        }
+      </div>
+      @if (cfg?.Installed) {
+      <div class="apw-switch-box" [class.on]="cfg?.Enabled">
+        <label class="apw-switch">
+          <input type="checkbox" [checked]="cfg?.Enabled" [disabled]="saving" (change)="toggleEnabled($any($event.target).checked)">
+          <span class="track"><span class="knob"></span></span>
+          <b>Workflow {{ cfg?.Enabled ? 'ON' : 'OFF' }}</b>
+        </label>
+        <div class="small mt-1">{{ cfg?.Enabled ? 'Each level verifies in order.' : 'One-step verification (old way).' }}</div>
+      </div>
+      }
+    </div>
+
+    @if (loading && !cfg) {
+      <div class="text-center text-muted py-5"><i class="fa fa-spinner fa-spin me-1"></i> Loading…</div>
+    } @else if (cfg && !cfg.Installed) {
+      <div class="alert alert-warning mt-3">Run <code>Database/014_AuthPerson_Verification_Workflow.sql</code> in SSMS first.</div>
+    } @else if (cfg) {
+
+    @if (!cfg.Enabled) {
+    <div class="alert alert-warning d-flex align-items-center gap-2 mt-3 mb-0">
+      <i class="fa fa-exclamation-triangle"></i>
+      <div><b>Workflow is OFF.</b> Section / DEO users will not get requests until you switch it <b>ON</b> (top right).
+        After switching ON, those users log out and log in once to see the <b>Verify Auth Persons</b> menu.</div>
+    </div>
+    }
+
+    <!-- levels -->
+    <div class="apw-card mt-3 p-0">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
+        <div><b>Verification levels</b> <span class="small text-muted">(top to bottom = order)</span></div>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm" style="width:220px" placeholder="New level name" [(ngModel)]="newLevelName" (keyup.enter)="addLevel()">
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="saving || !newLevelName.trim()" (click)="addLevel()"><i class="fa fa-plus me-1"></i> Add level</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0 apw-table">
+          <thead><tr><th style="width:70px">#</th><th style="width:220px">Level</th><th style="width:170px">Work</th><th>Users</th><th class="text-center" style="width:90px">Pending</th><th class="text-center" style="width:120px">Actions</th></tr></thead>
+          <tbody>
+            @for (l of activeLevels; track l.LevelId; let first = $first; let last = $last) {
+            <tr>
+              <td>
+                <div class="apw-order">
+                  <button type="button" class="btn btn-link btn-sm p-0" [disabled]="first || saving" (click)="move(l, -1)"><i class="fa fa-chevron-up"></i></button>
+                  <span class="apw-num">{{ l.Position }}</span>
+                  <button type="button" class="btn btn-link btn-sm p-0" [disabled]="last || saving" (click)="move(l, 1)"><i class="fa fa-chevron-down"></i></button>
+                </div>
+              </td>
+              <td>
+                @if (editId === l.LevelId) {
+                  <input class="form-control form-control-sm" [(ngModel)]="editName" (keyup.enter)="saveEdit(l)" (blur)="saveEdit(l)">
+                } @else { <b>{{ l.LevelName }}</b> }
+              </td>
+              <td>
+                @if (l.IsLast) { <span class="badge bg-success">Verify → Active · Return back · Reject</span> }
+                @else if (l.Position === 1) { <span class="badge bg-light text-dark border">Verify → next · Return to supplier</span> }
+                @else { <span class="badge bg-light text-dark border">Verify → next · Return back</span> }
+              </td>
+              <td>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                  @for (u of l.Users; track u.MapId) {
+                    <span class="apw-user"><i class="fa fa-user-circle me-1"></i>{{ userLabel(u) }}
+                      <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-muted" [disabled]="saving" (click)="removeUser(u)">×</button></span>
+                  } @empty { <span class="small text-danger"><i class="fa fa-exclamation-circle"></i> No user – add one</span> }
+                </div>
+                <div class="d-flex gap-2">
+                  <select class="form-select form-select-sm" [ngModel]="addUserSel[l.LevelId] ?? null" (ngModelChange)="addUserSel[l.LevelId] = $event">
+                    <option [ngValue]="null">Select user to add… ({{ usersNotIn(l).length }} available)</option>
+                    @for (u of usersNotIn(l); track u.UserId) { <option [ngValue]="u.UserId">{{ userLabel(u) }}</option> }
+                  </select>
+                  <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="saving" (click)="addUser(l)">Add</button>
+                </div>
+              </td>
+              <td class="text-center">{{ l.Pending }}</td>
+              <td class="text-center">
+                <button type="button" class="btn btn-sm btn-light border me-1" title="Rename" (click)="startEdit(l)"><i class="fa fa-pencil"></i></button>
+                <button type="button" class="btn btn-sm btn-light border me-1" title="Pause" [disabled]="saving" (click)="toggleLevel(l)"><i class="fa fa-pause text-warning"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Delete" [disabled]="saving" (click)="deleteLevel(l)"><i class="fa fa-trash text-danger"></i></button>
+              </td>
+            </tr>
+            } @empty {
+            <tr><td colspan="6" class="text-center text-muted py-4">No active level. Add one above.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    @if (pausedLevels.length) {
+    <button type="button" class="btn btn-link px-0 mt-2" (click)="showPaused = !showPaused">
+      <i class="fa" [class.fa-chevron-down]="showPaused" [class.fa-chevron-right]="!showPaused"></i> Paused levels ({{ pausedLevels.length }})
+    </button>
+    @if (showPaused) {
+      @for (l of pausedLevels; track l.LevelId) {
+      <div class="apw-card d-flex justify-content-between align-items-center py-2 mb-2">
+        <b>{{ l.LevelName }}</b>
+        <div>
+          <button type="button" class="btn btn-sm btn-outline-success me-1" [disabled]="saving" (click)="toggleLevel(l)"><i class="fa fa-play me-1"></i> Use again</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="saving" (click)="deleteLevel(l)"><i class="fa fa-trash"></i></button>
+        </div>
+      </div>
+      }
+    }
+    }
+
+    <div class="apw-card mt-3 small text-muted">
+      <b class="text-dark">How it works:</b>
+      Supplier adds a person → <b>first level</b> verifies → … → <b>last level</b> verifies (person becomes Active) or rejects.
+      <b>Return</b> goes one level back (e.g. DEO → Section); only the first level returns it to the supplier, who corrects and resubmits – it then starts again from the first level.
+      Users added here get the <b>Verify Auth Persons</b> menu automatically when the workflow is ON (log out / log in once).
+    </div>
+    }
+  </div>
+</div>
