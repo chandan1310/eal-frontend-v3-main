@@ -132,15 +132,17 @@
     <div class="wf-stage-strip mb-3">
       @for (lvl of myLevels; track lvl.LevelId) {
       <button type="button" class="wf-stage-pill" [class.active]="lvl.LevelId === activeLevelId" (click)="selectLevel(lvl.LevelId)">
-        <span class="wf-stage-seq">{{ lvl.Position }}</span> {{ lvl.LevelName }}
+        <span class="wf-stage-seq">{{ lvl.Position }}</span>
+        @if (hasBothWorkflows) { <small class="wf-stage-wf">{{ lvl.WorkflowKey === 'HB' ? 'Hotel / Bar' : 'FL / CL' }} ·</small> }
+        {{ lvl.LevelName }}
       </button>
       }
     </div>
     }
-    <!-- Approval chain: every level in order, my level highlighted -->
+    <!-- Approval chain + final approval settings: ONE compact card -->
     <div class="wf-chain mb-3">
-      <div class="wf-chain-title"><i class="fa fa-sitemap me-1"></i> {{ activeLevel?.LevelName }}</div>
       <div class="wf-chain-line">
+        @if (activeLevel?.WorkflowKey === 'HB') { <span class="badge bg-danger-subtle text-danger-emphasis me-1">Hotel / Bar</span> }
         @for (lvl of chainLevels; track lvl.LevelId; let last = $last) {
         <span class="wf-chain-step" [class.me]="lvl.LevelId === activeLevel?.LevelId" [class.before]="lvl.Position < (activeLevel?.Position || 0)"
           [title]="lvl.LevelId === activeLevel?.LevelId ? 'Your level' : lvl.LevelName">
@@ -148,6 +150,7 @@
             @if (lvl.LevelId === activeLevel?.LevelId) { <i class="fa fa-user"></i> }
             @else if (lvl.Position < (activeLevel?.Position || 0)) { <i class="fa fa-check"></i> }
             @else if (lvl.IsFinal || lvl.HasFinalPower) { <i class="fa fa-gavel"></i> }
+            @else if (lvl.IsLabelLevel) { <i class="fa fa-tags"></i> }
             @else { <i class="fa fa-circle-o"></i> }
           </span>
           {{ lvl.LevelName }}
@@ -158,33 +161,16 @@
         <span class="wf-chain-bar"></span>
         <span class="wf-chain-step end"><span class="wf-chain-dot"><i class="fa fa-certificate"></i></span> Permit</span>
       </div>
+
+      @if (revertTarget) {
+      <div class="wf-final-row">
+        <span class="wf-final-tip"><i class="fa fa-undo me-1"></i>Have the final work but cannot do it? Open that application and press <b>Revert to {{ revertTarget.LevelName }}</b> – {{ revertTarget.LevelName }} will do Final Accept + Digital Sign + Permit.</span>
+      </div>
+      }
     </div>
-    @if (activeLevel?.CanChangeFinalAuthority) {
-    <div class="fa-box mb-3">
-      <div class="fa-text">
-        <b><i class="fa fa-gavel me-1"></i> Final authority</b>
-        <span>Who gives the final approval, Digital Sign &amp; Permit?</span>
-      </div>
-      <div class="fa-seg">
-        <button type="button" [class.on]="activeLevel?.CanFinalApprove" [disabled]="faSaving" (click)="setFinalAuthority(true)">
-          <i class="fa fa-user me-1"></i> {{ activeLevel?.LevelName }} (me)
-        </button>
-        <button type="button" [class.on]="!activeLevel?.CanFinalApprove" [disabled]="faSaving" (click)="setFinalAuthority(false)">
-          <i class="fa fa-arrow-right me-1"></i> {{ activeLevel?.FinalLevelName || 'Last level' }}
-        </button>
-      </div>
-      <div class="fa-hint">
-        @if (activeLevel?.CanFinalApprove) {
-          You can <b>Final Accept</b> here or <b>Send to {{ activeLevel?.FinalLevelName }}</b> for each application.
-        } @else {
-          Every application goes to <b>{{ activeLevel?.FinalLevelName }}</b> for the final approval.
-        }
-      </div>
-    </div>
-    }
     <div class="tab-modern-container mb-4">
       @for (tab of tabsForLevel(); track tab) {
-      <button class="tab-modern" [class.active]="activeTab === tab" (click)="selectTab(tab)">{{ tabLabels[tab] }}</button>
+      <button class="tab-modern" [class.active]="activeTab === tab" (click)="selectTab(tab)">{{ tabLabel(tab) }}</button>
       }
     </div>
     }
@@ -239,20 +225,25 @@
               <th>STATUS</th>
               }
               @if (workflowEnabled && ((activeTab === 'Approved' && !isFinalPermitTab) || activeTab === 'Rejected' || activeTab === 'Queried')) {
-              <th>{{ activeTab === 'Approved' ? 'APPROVED' : activeTab === 'Queried' ? 'QUERIED' : 'REJECTED' }} ON / BY</th>
+              <th>{{ activeTab === 'Approved' ? 'FORWARDED' : activeTab === 'FinalApproved' ? 'APPROVED' : activeTab === 'Queried' ? 'QUERIED' : 'REJECTED' }} ON / BY</th>
               @if (activeTab === 'Rejected' || activeTab === 'Queried') {
-              <th>{{ activeTab === 'Queried' ? 'QUERY' : 'REJECTION REMARKS' }}</th>
+              <th>{{ activeTab === 'Queried' ? 'QUERY' : activeTab === 'FinalApproved' ? 'REMARKS' : 'REJECTION REMARKS' }}</th>
               }
+              <th>STATUS</th>
+              }
+              @if (workflowEnabled && activeTab === 'Others') {
+              <th>NOW WITH</th>
+              <th>LAST ACTION ON / BY</th>
               <th>STATUS</th>
               }
               @if (isFinalPermitTab) {
               <th>FINAL APPROVAL ON / BY</th>
               <th>STATUS</th>
               }
-              @if (workflowEnabled && (activeTab === 'Issued' || activeTab === 'Completed')) {
+              @if (workflowEnabled && (activeTab === 'PermitDsc' || activeTab === 'Issued' || activeTab === 'Completed')) {
               <th>PERMIT NO</th>
               <th>ISSUED ON</th>
-              <th>{{ activeTab === 'Completed' ? 'HANDED OVER ON' : 'SIGNED BY' }}</th>
+              <th>{{ activeTab === 'Completed' ? 'RECEIVED ON / BY' : 'SIGNED BY' }}</th>
               <th>STATUS</th>
               }
               <th class="text-center">ACTION</th>
@@ -264,7 +255,18 @@
               <td class="text-center text-muted fw-bold">{{ i + 1 }}</td>
               <td>{{ app.CreateDate | date : "dd/MM/yyyy" }}</td>
               <td><span class="app-number-tag">{{ app.EalApplicationNo }}</span></td>
-              <td class="fw-bold text-dark text-uppercase">{{ app.Company_name }}</td>
+              <td class="fw-bold text-dark text-uppercase">{{ app.Company_name }}
+                @if (app.Workflow?.IsLocalPlant === true) {
+                <span class="badge bg-success-subtle text-success border fw-normal text-capitalize">Local plant</span>
+                } @else if (app.Workflow?.IsLocalPlant === false) {
+                <span class="badge bg-warning-subtle text-warning-emphasis border fw-normal text-capitalize">Outside state</span>
+                }
+                @if (app.Workflow?.BottlingUnitName) {
+                <div class="small fw-normal text-muted text-capitalize"><i class="fa fa-industry me-1"></i>{{ app.Workflow?.BottlingUnitName }}</div>
+                } @else if (activeLevel?.IsUnitScoped && activeTab === 'Pending') {
+                <div class="small fw-normal text-danger text-capitalize"><i class="fa fa-exclamation-circle me-1"></i>Plant not set – visible to all plant officers</div>
+                }
+              </td>
 
               @if (selectedUserType == 'FL') {
               <td>{{ app.groupedData?.req_fl_spirit_qty || 0 }}</td>
@@ -284,6 +286,15 @@
 
               @if (workflowEnabled && activeTab === 'Pending') {
               <td>
+                @if (app.Workflow?.FinalGivenByLevel) {
+                <span class="badge bg-success-subtle text-success-emphasis border mb-1 d-inline-block" [title]="app.Workflow?.FinalGivenByName || ''">
+                  <i class="fa fa-undo"></i> Reverted by {{ app.Workflow?.FinalGivenByLevel }} – you can finish it</span><br>
+                }
+                @if (app.Workflow?.SupplierQueryOpen) {
+                <span class="badge bg-warning text-dark mb-1 d-inline-block"><i class="fa fa-hourglass-half"></i> Waiting for supplier reply</span><br>
+                } @else if (app.Workflow?.SupplierReply) {
+                <span class="badge bg-info text-dark mb-1 d-inline-block" [title]="app.Workflow?.SupplierReply || ''"><i class="fa fa-reply"></i> Supplier replied</span><br>
+                }
                 @if (app.Workflow?.HasQuery) {
                 <span class="badge bg-warning text-dark" [title]="app.Workflow?.QueryRemarks || ''">
                   <i class="fa fa-question-circle"></i> Query from {{ app.Workflow?.QueryFromLevel }}</span>
@@ -332,6 +343,31 @@
                 <div class="ms-caption {{ ms.css }}">{{ ms.caption }}</div>
               </td>
               }
+              @if (workflowEnabled && activeTab === 'Others') {
+              <td>
+                @let nb = workflowStatusBadge(app);
+                <span class="badge {{ nb.css }}">{{ nb.text }}</span>
+                @if (app.Workflow?.SupplierQueryOpen) {
+                <div class="small text-warning-emphasis mt-1"><i class="fa fa-hourglass-half me-1"></i>Waiting for supplier reply</div>
+                }
+              </td>
+              <td>
+                <div>{{ app.Workflow?.LastActionDate | date : 'dd/MM/yyyy HH:mm' }}</div>
+                <div class="small text-muted">{{ app.Workflow?.LastActionBy }}@if (app.Workflow?.LastActionLevel) { ({{ app.Workflow?.LastActionLevel }}) }</div>
+              </td>
+              <td class="ms-cell">
+                @let ms = miniSteps(app);
+                <div class="ms-line">
+                  @for (stp of ms.steps; track $index; let last = $last) {
+                  <span class="ms-dot ms-{{ stp.state }}" [title]="stp.label">
+                    @if (stp.icon) { <i class="fa {{ stp.icon }}"></i> } @else { {{ stp.text }} }
+                  </span>
+                  @if (!last) { <span class="ms-bar" [class.ms-bar-done]="stp.state === 'done'"></span> }
+                  }
+                </div>
+                <div class="ms-caption {{ ms.css }}">{{ ms.caption }}</div>
+              </td>
+              }
               @if (isFinalPermitTab) {
               <td>
                 <div>{{ app.Workflow?.FinalApprovedDate | date : 'dd/MM/yyyy HH:mm' }}</div>
@@ -350,11 +386,14 @@
                 <div class="ms-caption {{ ms.css }}">{{ ms.caption }}</div>
               </td>
               }
-              @if (workflowEnabled && (activeTab === 'Issued' || activeTab === 'Completed')) {
+              @if (workflowEnabled && (activeTab === 'PermitDsc' || activeTab === 'Issued' || activeTab === 'Completed')) {
               <td><span class="app-number-tag">{{ app.Workflow?.IssuePermitNo || app.IssuePermitNo || '-' }}</span></td>
               <td>{{ (app.Workflow?.PermitCreateDate || app.Workflow?.DscSignedDate || app.PermitCreateDate) | date : 'dd/MM/yyyy HH:mm' }}</td>
               @if (activeTab === 'Completed') {
-              <td>{{ app.Workflow?.HandoverDate ? (app.Workflow?.HandoverDate | date : 'dd/MM/yyyy HH:mm') : '-' }}</td>
+              <td>
+                <div>{{ (app.Workflow?.EalReceivedDate || app.Workflow?.HandoverDate) ? ((app.Workflow?.EalReceivedDate || app.Workflow?.HandoverDate) | date : 'dd/MM/yyyy HH:mm') : '-' }}</div>
+                @if (app.Workflow?.EalReceivedByName) { <div class="small text-muted">{{ app.Workflow?.EalReceivedByName }}</div> }
+              </td>
               } @else {
               <td>
                 <div>{{ app.Workflow?.DscSignerName || app.DscSignerName || '-' }}</div>
@@ -380,40 +419,45 @@
               <!-- Actions Column -->
               <td class="text-center">
                 @if (workflowEnabled) {
-                @if (activeTab === 'Issued' || activeTab === 'Completed') {
-                <!-- Issued (final level): read-only – details, permit preview / print / download -->
-                <div class="d-inline-flex align-items-center gap-2">
-                  <button class="action-edit-btn" title="View Details (read-only)" (click)="onActionClick(app)">
-                    <i class="fa fa-file-text-o"></i>
+                @if (activeTab === 'PermitDsc' || activeTab === 'Issued' || activeTab === 'Completed') {
+                <!-- Permit Issued / Permit Received: read-only. The receiving OTP is verified by the Gate Keeper (Verify OTP menu). -->
+                <div class="pr-actions">
+                  <div class="pr-row">
+                    <button class="action-edit-btn" title="View Details (read-only)" (click)="onActionClick(app)">
+                      <i class="fa fa-file-text-o"></i>
+                    </button>
+                    @if (activeTab === 'Completed' || isGateDone(app)) {
+                    <span class="pr-label">Permit + Gate Pass</span>
+                    <button class="btn btn-sm btn-outline-primary py-1 px-2" title="Preview Permit + Gate Pass" (click)="openPermitWithGatePass(app, 'preview')"><i class="fa fa-eye"></i> Preview</button>
+                    <button class="btn btn-sm btn-outline-dark py-1 px-2" title="Print Permit + Gate Pass" (click)="openPermitWithGatePass(app, 'print')"><i class="fa fa-print"></i> Print</button>
+                    <button class="btn btn-sm btn-success py-1 px-2" title="Download Permit + Gate Pass PDF" (click)="openPermitWithGatePass(app, 'download')"><i class="fa fa-download"></i> PDF</button>
+                    } @else {
+                    <span class="pr-label">Permit</span>
+                    <button class="btn btn-sm btn-outline-primary py-1 px-2" title="Preview Permit" (click)="previewPermit(app)"><i class="fa fa-eye"></i> Preview</button>
+                    <button class="btn btn-sm btn-outline-dark py-1 px-2" title="Print Permit" (click)="printPermit(app)"><i class="fa fa-print"></i> Print</button>
+                    <button class="btn btn-sm btn-success py-1 px-2" title="Download Permit PDF" (click)="downloadPermit(app)"><i class="fa fa-download"></i> PDF</button>
+                    }
+                  </div>
+                  @if (activeTab === 'PermitDsc' || activeTab === 'Issued') {
+                  @if (!isGateDone(app)) {
+                  <span class="badge bg-warning-subtle text-warning-emphasis border mt-1"><i class="fa fa-hourglass-half me-1"></i>Waiting for handover OTP at the gate</span>
+                  } @else if (activeLevel?.IsUnitScoped) {
+                  <button class="btn btn-sm btn-success mt-1 px-3" [disabled]="receivingAppId === app.AppId" (click)="receiveEal(app)">
+                    @if (receivingAppId === app.AppId) { <i class="fa fa-spinner fa-spin me-1"></i> } @else { <i class="fa fa-check-square-o me-1"></i> }
+                    Receive EAL
                   </button>
-                  <button class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1"
-                    title="Preview Permit" (click)="previewPermit(app)">
-                    <i class="fa fa-eye"></i> Preview
-                  </button>
-                  <button class="btn btn-sm btn-outline-dark py-1 px-2 d-inline-flex align-items-center gap-1"
-                    title="Print Final Document" (click)="printPermit(app)">
-                    <i class="fa fa-print"></i> Print
-                  </button>
-                  <button class="btn btn-sm btn-success py-1 px-2 d-inline-flex align-items-center gap-1"
-                    title="Download PDF" (click)="downloadPermit(app)">
-                    <i class="fa fa-download"></i> PDF
-                  </button>
-                  @if (activeTab === 'Completed') {
-                  <span class="badge bg-success py-2 px-2 d-inline-flex align-items-center" title="Handover Completed">
-                    <i class="fa fa-check-circle me-1"></i> OTP Verified
-                  </span>
                   } @else {
-                  <button class="btn btn-sm btn-warning py-1 px-2 d-inline-flex align-items-center gap-1 fw-bold text-dark"
-                    title="Physical handover – verify receiving OTP" (click)="openHandoverOtpModal(app)">
-                    <i class="fa fa-shield"></i> Receiving OTP
-                  </button>
+                  <span class="badge bg-info-subtle text-info-emphasis border mt-1"><i class="fa fa-truck me-1"></i>On the way – waiting for Distilleries Officer to receive</span>
+                  }
                   }
                 </div>
                 } @else {
+                <div class="d-inline-flex align-items-center gap-2">
                 <button class="action-edit-btn" [title]="activeTab === 'Pending' || isFinalPermitTab ? 'View / Process Application' : 'View Details'"
                   (click)="onActionClick(app)">
                   <i class="fa" [ngClass]="activeTab === 'Pending' || isFinalPermitTab ? 'fa-edit' : 'fa-eye'"></i>
                 </button>
+                </div>
                 }
                 } @else {
 
@@ -504,6 +548,21 @@
 
               </td>
             </tr>
+            @if (revertAppId === app.AppId) {
+            <tr class="rv-row">
+              <td colspan="20">
+                <div class="rv-box">
+                  <span class="rv-title"><i class="fa fa-undo me-1"></i>Revert {{ app.EalApplicationNo }} to <b>{{ revertTarget?.LevelName }}</b></span>
+                  <span class="rv-hint">{{ revertTarget?.LevelName }} will do {{ activeTab === 'FinalApproved' ? 'Digital Sign + Permit' : 'Final Accept / Query / Reject + Digital Sign + Permit' }}.</span>
+                  <input type="text" class="form-control form-control-sm" maxlength="300" placeholder="Reason (required)" [(ngModel)]="revertRemarks">
+                  <button class="btn btn-sm btn-primary" [disabled]="revertBusy || !(revertRemarks || '').trim()" (click)="doRevert(app)">
+                    @if (revertBusy) { <i class="fa fa-spinner fa-spin me-1"></i> } Revert
+                  </button>
+                  <button class="btn btn-sm btn-light" [disabled]="revertBusy" (click)="revertAppId = null">Cancel</button>
+                </div>
+              </td>
+            </tr>
+            }
             } @empty {
             <tr>
               <td colspan="10" class="text-center py-4 text-muted">

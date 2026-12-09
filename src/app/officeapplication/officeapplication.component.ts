@@ -1,4 +1,5 @@
 import { inject as injectFv } from '@angular/core';
+import { GatePassService } from '../shared/gate-pass.service';
 import { FileViewerService } from '../shared/file-viewer.service';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
@@ -32,6 +33,15 @@ declare var bootstrap: any;
 export class OfficeapplicationComponent implements OnInit {
   /** Images / PDFs open inside the app (no new tab, no URL shown). */
   private fileViewer = injectFv(FileViewerService);
+  /** Gate Pass (issued by the gate keeper with the receiving OTP): preview / print / PDF. */
+  private gatePass = injectFv(GatePassService);
+  openGatePass(app: any, mode: 'preview' | 'print' | 'download'): void {
+    this.gatePass.open(Number(app.AppId ?? app.appId ?? app.Id), mode);
+  }
+  /** Permit Received: Permit + Gate Pass together in one PDF. */
+  openPermitWithGatePass(app: any, mode: 'preview' | 'print' | 'download'): void {
+    this.gatePass.openWithPermit(Number(app.AppId ?? app.appId ?? app.Id), mode);
+  }
   financialYears: string[] = [];
   currentFinancialYear: string = '';
   allMonths: any[] = [];
@@ -69,15 +79,38 @@ export class OfficeapplicationComponent implements OnInit {
   allStatus: any[] = [];
   loader: boolean = false;
 
-  userTypeList = [
+  private static readonly TYPE_OPTIONS = [
     { id: 'ALL', name: 'All' },
     { id: 'FL', name: 'Foreign Liquor' },
     { id: 'CL', name: 'Country Liquor' },
-    { id: 'HB', name: 'Hotel / Bar' }
+    { id: 'HB', name: 'Hotel / Bar' },
+    { id: 'District', name: 'District demand' }
   ];
 
+  /** Hotel/Bar level → only Hotel / Bar; FL/CL level → All, FL, CL (HB applications have their own workflow). */
+  get userTypeList(): { id: string; name: string }[] {
+    if (!this.workflowEnabled || !this.activeLevel?.WorkflowKey) return OfficeapplicationComponent.TYPE_OPTIONS;
+    return this.activeLevel.WorkflowKey === 'HB'
+      ? OfficeapplicationComponent.TYPE_OPTIONS.filter(o => o.id === 'HB')
+      : OfficeapplicationComponent.TYPE_OPTIONS.filter(o => o.id !== 'HB');
+  }
+
+  /** Keeps the Liquor Type filter inside the active level's workflow. */
+  private fitUserTypeToLevel(): void {
+    const ids = this.userTypeList.map(o => o.id);
+    if (!ids.includes(this.filters.userType)) {
+      this.filters.userType = ids.includes('ALL') ? 'ALL' : ids[0];
+      this.selectedUserType = this.filters.userType;
+    }
+  }
+
+  /** Officer works in both workflows (FL/CL and Hotel/Bar) – show the workflow name on the level buttons. */
+  get hasBothWorkflows(): boolean {
+    return new Set(this.myLevels.map(l => l.WorkflowKey || 'FLCL')).size > 1;
+  }
+
   /** Liquor types fetched one by one when "All" is selected (the Applications API takes one type per call). */
-  private static readonly ALL_TYPES = ['FL', 'CL', 'HB'];
+  private static readonly ALL_TYPES = ['FL', 'CL', 'HB', 'District'];
 
   /** Applications for the current filters; "All" = FL + CL + HB merged. A type the user may not list just adds nothing. */
   private loadApplications(payload: any) {
@@ -94,7 +127,7 @@ export class OfficeapplicationComponent implements OnInit {
   /** Name of an application's liquor type for the "All" view. */
   liquorTypeName(app: any): string {
     const t = String(app?.UserType || '').trim().toUpperCase();
-    return t === 'FL' ? 'Foreign Liquor' : t === 'CL' ? 'Country Liquor' : t === 'HB' ? 'Hotel / Bar' : (t || '-');
+    return t === 'FL' ? 'Foreign Liquor' : t === 'CL' ? 'Country Liquor' : t === 'HB' ? 'Hotel / Bar' : t === 'DISTRICT' ? 'District demand' : (t || '-');
   }
 
   /** Applied labels of one application as text, e.g. "Spirit 1000, Malt 200" (used in the "All" view). */
@@ -173,6 +206,7 @@ export class OfficeapplicationComponent implements OnInit {
         }
         const chosenLevel = restored || this.myLevels[0];
         this.activeLevelId = chosenLevel.LevelId;
+        this.fitUserTypeToLevel();
         this.activeTab = restored && this.tabsForLevel(chosenLevel).includes(last!.tab) ? last!.tab : 'Pending';
         this.fetchWorkflowApplications();
       },
@@ -208,7 +242,90 @@ export class OfficeapplicationComponent implements OnInit {
 
   /** All active levels of the workflow, in order (for the approval chain above the tabs). */
   get chainLevels(): WorkflowLevelInfo[] {
-    return [...(this.wfContext?.Levels || [])].sort((a, b) => a.Position - b.Position);
+    const key = this.activeLevel?.WorkflowKey;
+    return [...(this.wfContext?.Levels || [])]
+      .filter(l => !key || (l.WorkflowKey || 'FLCL') === key)   // only the chain of the active level's workflow
+      .sort((a, b) => a.Position - b.Position);
+  }
+
+  // ------------------------------------------------------------------ revert final work one level down
+  revertAppId: number | null = null;
+  revertRemarks = '';
+  revertBusy = false;
+
+  /** This level can do the final work (last level, switch ON, or levels that can get it by Revert). */
+  get holdsFinal(): boolean {
+    const l = this.activeLevel;
+    return !!l && (!!l.IsFinal || !!l.HasFinalPower || !!l.CanReceiveFinal);
+  }
+
+  /** Levels below me that I (Commissioner / Addl. Commissioner) can give the final access to – nearest first. */
+  get lowerFinalLevels(): WorkflowLevelInfo[] {
+    const l = this.activeLevel;
+    if (!this.workflowEnabled || !l || !(l.IsFinal || l.HasFinalPower)) return [];
+    return this.chainLevels.filter(x => !!x.CanReceiveFinal && x.Position < l.Position).sort((a, b) => b.Position - a.Position);
+  }
+
+  giveFinal(target: WorkflowLevelInfo, enabled: boolean): void {
+    const l = this.activeLevel;
+    if (!l || this.faSaving) return;
+    this.faSaving = true;
+    this.approvalWorkflowService.giveFinal(l.LevelId, target.LevelId, enabled).subscribe({
+      next: (res: any) => {
+        this.faSaving = false;
+        this.toastService.show(res?.message || 'Updated.', { class: 'success' });
+        this.saveLastView();
+        this.approvalWorkflowService.clearContext();
+        this.initWorkflow();
+      },
+      error: (err) => {
+        this.faSaving = false;
+        this.toastService.show(err?.error?.message || 'Could not change the access.', { class: 'danger' });
+        this.approvalWorkflowService.clearContext();
+        this.initWorkflow();
+      }
+    });
+  }
+
+  /** One level down: Commissioner → Addl. Commissioner → DEO → ADO (never Section / Distilleries Office). */
+  get revertTarget(): WorkflowLevelInfo | undefined {
+    const l = this.activeLevel;
+    if (!l) return undefined;
+    return this.chainLevels.find(x => x.Position === l.Position - 1 && !!x.CanReceiveFinal);
+  }
+
+  /** Revert button: Pending (level has final power, or got it by revert) and Permit tab (before Digital Sign). */
+  canRevert(app: any): boolean {
+    const l = this.activeLevel;
+    if (!this.workflowEnabled || !l || !this.revertTarget) return false;
+    if (this.activeTab === 'FinalApproved') return !(app?.Workflow?.IsDscSigned || app?.IsDscSigned === true);
+    if (this.activeTab === 'Pending') return !app?.Workflow?.HasQuery && (!!l.IsFinal || !!l.HasFinalPower || !!app?.Workflow?.FinalGivenByLevel);
+    return false;
+  }
+
+  openRevert(app: any): void {
+    this.revertAppId = Number(app.AppId);
+    this.revertRemarks = '';
+  }
+
+  doRevert(app: any): void {
+    const l = this.activeLevel, t = this.revertTarget;
+    if (!l || !t || !this.revertRemarks?.trim()) return;
+    this.revertBusy = true;
+    this.approvalWorkflowService.delegateFinal({
+      AppId: Number(app.AppId), LevelId: l.LevelId, TargetLevelId: t.LevelId, Remarks: this.revertRemarks.trim()
+    }).subscribe({
+      next: (res: any) => {
+        this.revertBusy = false;
+        this.revertAppId = null;
+        this.toastService.show(res?.message || `Reverted to ${t.LevelName}.`, { class: 'success' });
+        this.refreshList();
+      },
+      error: (err) => {
+        this.revertBusy = false;
+        this.toastService.show(err?.error?.message || 'Unable to revert.', { class: 'danger' });
+      }
+    });
   }
 
   get activeLevel(): WorkflowLevelInfo | undefined {
@@ -217,9 +334,10 @@ export class OfficeapplicationComponent implements OnInit {
 
   /** Tabs come from the API (derived from the level's position: first / middle / final). */
   tabsForLevel(level: WorkflowLevelInfo | undefined = this.activeLevel): WorkflowTab[] {
-    if (!level) return ['Pending', 'Approved', 'Rejected'];
-    if (Array.isArray(level.Tabs) && level.Tabs.length) return level.Tabs;
-    return level.IsFinal ? ['Pending', 'PermitDsc', 'Issued', 'Completed', 'Rejected', 'Queried'] : ['Pending', 'Approved', 'Rejected'];
+    if (!level) return ['Others', 'Pending'];
+    // no "Forwarded" tab any more – what this level sent on is in "Pending at Other Levels"
+    if (Array.isArray(level.Tabs) && level.Tabs.length) return level.Tabs.filter(t => t !== 'Approved' || level.IsFinal);
+    return level.IsFinal ? ['Others', 'Pending', 'FinalApproved', 'PermitDsc', 'Issued', 'Completed', 'Rejected', 'Queried'] : ['Others', 'Pending', 'Queried'];
   }
 
   /** Number of active levels in the approval workflow (for "Level 2 of 5"). */
@@ -229,7 +347,22 @@ export class OfficeapplicationComponent implements OnInit {
 
   /** Final level "Approved" / "Permit Generate & Digital Sign" tabs: status tabs (final approval on / by + progress). */
   get isFinalPermitTab(): boolean {
-    return this.workflowEnabled && (this.activeLevelIsFinal || !!this.activeLevel?.HasFinalPower) && this.activeTab === 'PermitDsc';
+    return this.workflowEnabled && (this.activeLevelIsFinal || !!this.activeLevel?.HasFinalPower || !!this.activeLevel?.CanReceiveFinal)
+      && this.activeTab === 'FinalApproved';   // "Approved": Digital Sign + Generate Permit is done from here
+  }
+
+  /**
+   * The level just before the last one (Additional Commissioner) APPROVES; the levels below it only forward.
+   * Decided by position, not by name, so it keeps working if levels are renamed.
+   */
+  get activeLevelApproves(): boolean {
+    const l = this.activeLevel, n = this.totalLevels;
+    return !!l && n > 1 && Number(l.Position) === n - 1;
+  }
+
+  /** Tab caption for the selected level: "Forwarded" becomes "Approved" for the approving level. */
+  tabLabel(tab: WorkflowTab): string {
+    return this.tabLabels[tab];
   }
 
   get activeLevelIsFinal(): boolean {
@@ -246,8 +379,33 @@ export class OfficeapplicationComponent implements OnInit {
     if (!validTabs.includes(this.activeTab)) {
       this.activeTab = 'Pending';
     }
+    this.fitUserTypeToLevel();
 
     this.fetchWorkflowApplications();
+  }
+
+  /** Permit Issued: the gate keeper verified the handover OTP – the EAL is on the way to the plant. */
+  isGateDone(app: any): boolean {
+    return String(app?.Workflow?.DeliveryStatus || app?.DeliveryStatus || '') === 'Completed';
+  }
+
+  receivingAppId: number | null = null;
+  /** Distilleries Officer: EAL received at the plant → Permit Received. */
+  receiveEal(app: any): void {
+    const appId = Number(app?.AppId);
+    if (!appId || this.receivingAppId) return;
+    this.receivingAppId = appId;
+    this.approvalWorkflowService.receiveEal({ AppId: appId }).subscribe({
+      next: (res: any) => {
+        this.receivingAppId = null;
+        this.toastService.show(res?.message || 'EAL received – moved to Permit Received.', { class: 'success' });
+        this.fetchWorkflowApplications();
+      },
+      error: (err: any) => {
+        this.receivingAppId = null;
+        this.toastService.show(err?.error?.message || 'Could not receive the EAL.', { class: 'danger' });
+      }
+    });
   }
 
   selectTab(tab: WorkflowTab): void {
@@ -262,7 +420,8 @@ export class OfficeapplicationComponent implements OnInit {
 
   private legacyStatusForCurrentView(): number {
     switch (this.activeTab) {
-      case 'PermitDsc': return 5;
+      case 'FinalApproved': return 5;
+      case 'PermitDsc': return 14;
       case 'Issued': return 14;
       case 'Completed': return 14;
       case 'Rejected': return 4;

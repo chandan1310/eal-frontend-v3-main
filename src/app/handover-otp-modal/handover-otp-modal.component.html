@@ -45,9 +45,8 @@
             <label class="label-small">Liquor Type</label>
             <select class="form-select soft-input" [(ngModel)]="filters.userType"
               [ngModelOptions]="{ standalone: true }" name="userType">
-              <option value="" disabled>Select Type</option>
-              @for (d of userTypeList; track d) {
-              <option [value]="d.id">{{ d.name }}</option>
+              @for (d of userTypeList; track d.name) {
+              <option [ngValue]="d.id">{{ d.name }}</option>
               }
             </select>
           </div>
@@ -74,6 +73,10 @@
               <th>APPLIED DATE</th>
               <th>APP NUMBER</th>
               <th>COMPANY NAME</th>
+              @if (!filters.userType) {
+              <th>LIQUOR TYPE</th>
+              <th>LABELS</th>
+              }
               @if (filters.userType == 'FL') {
               <th>FL SPIRIT</th>
               <th>FL MALT</th>
@@ -93,6 +96,10 @@
               <td><span class="app-number-tag">{{ app.EalApplicationNo }}</span></td>
               <td class="fw-bold text-dark text-uppercase">{{ app.Company_name }}</td>
 
+              @if (!filters.userType) {
+              <td>{{ app.UserType === 'CL' ? 'Country Liquor' : app.UserType === 'FL' ? 'Foreign Liquor' : (app.UserType || '-') }}</td>
+              <td>{{ labelsText(app) }}</td>
+              }
               @if (filters.userType == 'FL') {
               <td>{{ app.groupedData?.req_fl_spirit_qty || 0 }}</td>
               <td>{{ app.groupedData?.req_fl_malt_qty || 0 }}</td>
@@ -105,7 +112,9 @@
               <!-- Actions Column -->
               <td class="text-center">
                 <div class="d-inline-flex align-items-center gap-1">
-                  <!-- Direct Server Signed PDF View -->
+                  @if (!isHandoverVerified(app)) {
+                  <!-- before the handover: the permit alone; after it: Permit + Gate Pass (the permit is page 1 of it) -->
+                  <span class="small fw-bold me-1">Permit</span>
                   <button class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                     title="Preview Document" (click)="previewPermit(app)">
                     <i class="fa fa-eye"></i> Preview
@@ -118,11 +127,22 @@
                     (click)="downloadPermit(app)">
                     <i class="fa fa-download"></i> PDF
                   </button>
+                  }
 
                   @if (isHandoverVerified(app)) {
                   <span class="badge bg-success small py-1 px-2" title="Handover Completed">
                     <i class="fa fa-check-circle me-1"></i> OTP Verified
                   </span>
+                  <span class="small fw-bold ms-1">Permit + Gate Pass</span>
+                  <button class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" title="Preview Gate Pass" (click)="openGatePass(app, 'preview')">
+                    <i class="fa fa-eye"></i> Preview
+                  </button>
+                  <button class="btn btn-sm btn-outline-dark d-inline-flex align-items-center gap-1" title="Print Gate Pass" (click)="openGatePass(app, 'print')">
+                    <i class="fa fa-print"></i> Print
+                  </button>
+                  <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-1" title="Download Gate Pass PDF" (click)="openGatePass(app, 'download')">
+                    <i class="fa fa-download"></i> PDF
+                  </button>
                   } @else {
                   <button class="btn btn-sm btn-warning d-inline-flex align-items-center gap-1 fw-bold text-dark"
                     title="Physical Handover & Receiving OTP" (click)="openHandoverOtpModal(app)">

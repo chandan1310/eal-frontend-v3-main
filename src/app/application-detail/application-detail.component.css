@@ -113,3 +113,9 @@
   .sd-pcard { flex-wrap: wrap; }
   .sd-pcard-cta { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; }
 }
+
+/* who has the application now */
+.sd-now-box { display: flex; flex-wrap: wrap; gap: 6px 28px; background: #eef4ff; border: 1px solid #c7d7f5; border-radius: 10px; padding: 10px 14px; font-size: 14px; color: #1e3a6e; }
+
+/* query from the office – the supplier replies here */
+.sd-query-box { background: #fff8e6; border: 1px solid #f5d27a; border-radius: 10px; padding: 12px 14px; font-size: 14px; color: #5c4400; }

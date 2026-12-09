@@ -6,6 +6,7 @@ import { StockService } from '../services/stock.service';
 import { ApplicationformService } from '../services/applicationform.service';
 import { Router, RouterLink } from '@angular/router';
 import { jwtDecode } from 'jwt-decode';
+import { ApprovalWorkflowService } from '../services/approval-workflow.service';
 
 @Component({
     selector: 'app-barapplication-history',
@@ -33,7 +34,8 @@ export class BarapplicationHistoryComponent implements OnInit {
   constructor(
     private stockService: StockService,
     private applicationFormService: ApplicationformService,
-    private route: Router
+    private route: Router,
+    private approvalWorkflowService: ApprovalWorkflowService
   ) { }
 
   ngOnInit(): void {
@@ -41,6 +43,27 @@ export class BarapplicationHistoryComponent implements OnInit {
     this.loadEalTypes();
     this.loadStatusMasters();
     this.loadFinancialYears(); 
+    this.loadWorkflowStages();
+  }
+
+  /** AppId -> where the application is in the Hotel/Bar approval workflow (e.g. "Under review at District Officer"). */
+  workflowStage: Record<string, { Stage: string; Text: string; Note?: string; UpdatedOn?: string }> = {};
+
+  private loadWorkflowStages(): void {
+    this.approvalWorkflowService.getMyApplicationsStatus().subscribe(list => {
+      const m: Record<string, any> = {};
+      (list || []).forEach(x => m[String(x.AppId)] = x);
+      this.workflowStage = m;
+    });
+  }
+
+  stageClass(stage: string): string {
+    switch (stage) {
+      case 'ISSUED': return 'text-success';
+      case 'REJECTED': return 'text-danger';
+      case 'APPROVED': return 'text-primary';
+      default: return 'text-warning';
+    }
   }
 
   loadFinancialYears() {

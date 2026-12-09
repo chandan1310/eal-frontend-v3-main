@@ -117,14 +117,16 @@ export class CreateAuthPersonComponent implements OnInit {
     this.resubmitFor = p;
     this.rs = {
       AuthPersonName: p.AuthPersonName, AuthPersonMobile: p.AuthPersonMobile, AuthPersonAddress: p.AuthPersonAddress,
+      AlternateMobile: p.AlternateMobile || '',
       PersonName: p.PersonName, Designation: p.Designation, IdCardType: p.IdCardType, Remarks: ''
     };
     this.rsFiles = {};
   }
 
-  onRsFile(kind: 'photo' | 'id' | 'letter', ev: any): void {
-    const f: File | undefined = ev?.target?.files?.[0];
-    if (f) this.rsFiles[kind] = f;
+  async onRsFile(kind: 'photo' | 'id' | 'letter', ev: any): Promise<void> {
+    if (kind === 'photo') { const f: File | undefined = ev?.target?.files?.[0]; if (f) this.rsFiles.photo = f; return; }
+    const f = await this.pickDscFile(ev, kind, kind === 'id' ? 'ID Card Document' : 'Authorization Letter / Company Document');
+    if (f) this.rsFiles[kind] = f; else delete this.rsFiles[kind];
   }
 
   submitResubmit(): void {
@@ -134,8 +136,13 @@ export class CreateAuthPersonComponent implements OnInit {
       this.toastService.show('Enter a valid 10 digit mobile number.', { class: 'danger' });
       return;
     }
+    const alt = String(this.rs.AlternateMobile || '').trim();
+    if (alt && (!/^[0-9]{10}$/.test(alt) || alt === String(this.rs.AuthPersonMobile))) {
+      this.toastService.show('Alternate number must be 10 digits and different from the mobile number.', { class: 'danger' });
+      return;
+    }
     const fd = new FormData();
-    ['AuthPersonName', 'AuthPersonMobile', 'AuthPersonAddress', 'PersonName', 'Designation', 'IdCardType', 'Remarks']
+    ['AuthPersonName', 'AuthPersonMobile', 'AlternateMobile', 'AuthPersonAddress', 'PersonName', 'Designation', 'IdCardType', 'Remarks']
       .forEach(k => fd.append(k, this.rs[k] ?? ''));
     if (this.rsFiles.photo) fd.append('Photo', this.rsFiles.photo);
     if (this.rsFiles.id) fd.append('IdCardFile', this.rsFiles.id);
@@ -152,19 +159,45 @@ export class CreateAuthPersonComponent implements OnInit {
     });
   }
 
+  /** District dropdown – DistrictMaster (api/get/districts). */
+  districtList: string[] = [];
+  private loadDistricts(): void {
+    this.stockService.getDistricts().subscribe({
+      next: (rows: any) => {
+        const names = (Array.isArray(rows) ? rows : [])
+          .map((d: any) => String(d?.dist_name ?? d?.Dist_Name ?? d ?? '').trim())
+          .filter((n: string) => n !== '');
+        this.districtList = Array.from(new Set<string>(names)).sort((a, b) => a.localeCompare(b));
+      },
+      error: () => { this.districtList = []; }
+    });
+  }
+
   ngOnInit(): void {
     this.authForm = this.fb.group({
       authPersonName: ['', [Validators.required, Validators.pattern('^[a-zA-Z ]*$')]],
       authPersonMobile: ['', [Validators.required, Validators.pattern('^[0-9]{10}$')]],
-      authPersonAddress: ['', Validators.required],
+      alternateMobile: ['', [Validators.pattern('^[0-9]{10}$')]],          // optional second number
+      authPersonAddress: ['', Validators.required],                    // house no. / street / area
+      city: ['', [Validators.required, Validators.maxLength(100)]],
+      district: ['', Validators.required],
+      pinCode: ['', [Validators.required, Validators.pattern('^[1-9][0-9]{5}$')]],
+      addressDeclaration: [false, Validators.requiredTrue],
       personName: ['', [Validators.required, Validators.pattern('^[a-zA-Z ]*$')]],
       designation: ['', Validators.required],
       idCardType: ['', Validators.required],
       idCardFile: [null, Validators.required],
       photo: [null, Validators.required],
       authLetterFile: [null, Validators.required]
+    }, {
+      validators: (g: any) => {
+        const m = String(g.get('authPersonMobile')?.value || '').trim();
+        const a = String(g.get('alternateMobile')?.value || '').trim();
+        return a && m && a === m ? { sameMobile: true } : null;
+      }
     });
 
+    this.loadDistricts();
     this.loadAuthPersons();
     this.loadDeactivatedPersons();
     this.loadRequests();
@@ -224,30 +257,45 @@ export class CreateAuthPersonComponent implements OnInit {
     }
   }
 
-  onIdFileChange(event: any): void {
-    if (event.target.files.length > 0) {
-      const file = event.target.files[0];
-      if (file.size > 2 * 1024 * 1024) {
-        this.toastService.show('ID Card file size cannot exceed 2MB!', { class: 'danger' });
-        return;
-      }
-      this.selectedIdFile = file;
-      this.authForm.patchValue({ idCardFile: file });
-      this.authForm.get('idCardFile')?.updateValueAndValidity();
-    }
+  /** ID card / authorization letter: only a DSC-signed PDF (the API checks the signature again). */
+  dscInfo: { id?: string; letter?: string } = {};
+
+  private async isDscSignedPdf(file: File): Promise<boolean> {
+    if (!/\.pdf$/i.test(file.name)) return false;
+    const text = await file.text();                       // a signed PDF has a signature dictionary + byte range
+    return /\/ByteRange\s*\[/.test(text) && /\/Type\s*\/Sig\b/.test(text);
   }
 
-  onAuthLetterChange(event: any): void {
-    if (event.target.files.length > 0) {
-      const file = event.target.files[0];
-      if (file.size > 2 * 1024 * 1024) {
-        this.toastService.show('Authorization letter file size cannot exceed 2MB!', { class: 'danger' });
-        return;
-      }
-      this.selectedAuthFile = file;
-      this.authForm.patchValue({ authLetterFile: file });
-      this.authForm.get('authLetterFile')?.updateValueAndValidity();
+  private async pickDscFile(event: any, kind: 'id' | 'letter', label: string): Promise<File | null> {
+    const input = event?.target as HTMLInputElement;
+    const file: File | undefined = input?.files?.[0];
+    this.dscInfo[kind] = undefined;
+    if (!file) return null;
+    let msg = '';
+    if (!/\.pdf$/i.test(file.name)) msg = `${label} must be a DSC-signed PDF (JPG / PNG cannot be digitally signed).`;
+    else if (file.size > 10 * 1024 * 1024) msg = `${label} cannot exceed 10MB.`;
+    else if (!(await this.isDscSignedPdf(file))) msg = `${label} is not DSC signed. Sign the PDF with your DSC and upload again.`;
+    if (msg) {
+      this.toastService.show(msg, { class: 'danger' });
+      if (input) input.value = '';
+      return null;
     }
+    this.dscInfo[kind] = 'DSC signed PDF';
+    return file;
+  }
+
+  async onIdFileChange(event: any): Promise<void> {
+    const file = await this.pickDscFile(event, 'id', 'ID Card Document');
+    this.selectedIdFile = file as any;
+    this.authForm.patchValue({ idCardFile: file });
+    this.authForm.get('idCardFile')?.updateValueAndValidity();
+  }
+
+  async onAuthLetterChange(event: any): Promise<void> {
+    const file = await this.pickDscFile(event, 'letter', 'Authorization Letter / Company Document');
+    this.selectedAuthFile = file as any;
+    this.authForm.patchValue({ authLetterFile: file });
+    this.authForm.get('authLetterFile')?.updateValueAndValidity();
   }
 
   onSubmit(): void {
@@ -264,8 +312,18 @@ export class CreateAuthPersonComponent implements OnInit {
     formData.append('SupplierId', sessionStorage.getItem('SupplierId') || '0');
     formData.append('AuthPersonName', this.authForm.get('authPersonName')?.value);
     formData.append('AuthPersonMobile', this.authForm.get('authPersonMobile')?.value);
-    formData.append('AuthPersonAddress', this.authForm.get('authPersonAddress')?.value);
-    formData.append('PersonName', this.authForm.get('personName')?.value);
+    // full address for every screen + the parts separately (Database/038)
+    const street = String(this.authForm.get('authPersonAddress')?.value || '').trim();
+    const city = String(this.authForm.get('city')?.value || '').trim();
+    const district = String(this.authForm.get('district')?.value || '').trim();
+    const pin = String(this.authForm.get('pinCode')?.value || '').trim();
+    formData.append('AuthPersonAddress', `${street}, ${city}, Distt. ${district} - ${pin}`);
+    formData.append('City', city);
+    formData.append('District', district);
+    formData.append('PinCode', pin);
+    formData.append('AddressDeclaration', this.authForm.get('addressDeclaration')?.value ? 'true' : 'false');
+    formData.append('PersonName', this.authForm.get('personName')?.value);   // Father's name
+    formData.append('AlternateMobile', (this.authForm.get('alternateMobile')?.value || '').trim());
     formData.append('Designation', this.authForm.get('designation')?.value);
     formData.append('IdCardType', this.authForm.get('idCardType')?.value);
     formData.append('IdCardFile', this.selectedIdFile);
@@ -338,7 +396,8 @@ export class CreateAuthPersonComponent implements OnInit {
   }
 
   resetForm(): void {
-    this.authForm.reset({ designation: '', idCardType: '' });
+    this.authForm.reset({ designation: '', idCardType: '', district: '', addressDeclaration: false });
+    this.dscInfo = {};
     this.selectedFile = null;
     this.selectedIdFile = null;
     this.selectedAuthFile = null;

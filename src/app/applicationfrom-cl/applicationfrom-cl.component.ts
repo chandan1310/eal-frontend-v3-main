@@ -186,6 +186,10 @@ export class ApplicationfromClComponent implements OnInit {
     this.loadSupplierChallanDetails();
     this.loadAuthorisedPersons();
     this.loadBottlingUnits();
+    this.applicationFormService.getPoShortfall('CL').subscribe({
+      next: rows => { this.poShortfalls = rows || []; },
+      error: () => { this.poShortfalls = []; }
+    });
   }
 
   get availablePoEalTypes(): string[] {
@@ -218,6 +222,7 @@ export class ApplicationfromClComponent implements OnInit {
         if (validDate < today) return false;
       }
 
+      if (this.qaUnitKey && this.unitKeyOf(po) !== this.qaUnitKey) return false;   // chosen bottling unit only
       const poEalName = this.getEALTypeName(po);
       const matchesEalType = !this.poFilters.ealType || poEalName === this.poFilters.ealType;
 
@@ -448,6 +453,7 @@ export class ApplicationfromClComponent implements OnInit {
 
   onPurchaseOrderChange(po: any, event: Event) {
     const isChecked = (event.target as HTMLInputElement).checked;
+    if (this.qaOk) { this.qaOk = false; this.qaMessage = 'You changed the purchase orders by hand – check the totals below.'; }
     const targetEalType = this.getEALTypeName(po);
 
     if (isChecked) {
@@ -532,6 +538,262 @@ export class ApplicationfromClComponent implements OnInit {
     this.rebuildDemandRows();
   }
 
+  // ================================================================== QUICK ALLOCATION (step 2, top)
+  // Supplier picks the Bottling Unit + EAL type and types the Total EAL Quantity; the oldest POs of that
+  // unit/type and the oldest challans that cover it are selected automatically (FIFO). The supplier can
+  // still change the ticks in the PO / Challan tables below.
+  qaUnitKey = '';            // BottlingUnitId as text, 'none' for POs without a unit
+  qaTypeId: number | null = null;
+  qaQty: number | null = null;
+  qaMessage = '';
+  qaOk = false;
+  /** PO / Challan tables are shown only after the first successful auto selection (unit + type + quantity). */
+  qaShown = false;
+  /** Open PO shortfalls (Database/027) per bottling unit + EAL type – taken first from the next PO. */
+  poShortfalls: Array<{ BottlingUnitId: number | null; EALTypeId: number; Pending: number }> = [];
+
+  pendingFor(unitKey: string, typeId: number | null): number {
+    if (!unitKey || typeId === null) return 0;
+    return this.poShortfalls
+      .filter(r => (r.BottlingUnitId === null || r.BottlingUnitId === undefined ? 'none' : String(r.BottlingUnitId)) === unitKey
+                   && Number(r.EALTypeId) === Number(typeId))
+      .reduce((n, r) => n + Number(r.Pending || 0), 0);
+  }
+
+  get qaPending(): number { return this.pendingFor(this.qaUnitKey, this.qaTypeId); }
+
+  /** Pending shortfall of the selected POs' unit + type. */
+  get selectedPending(): number {
+    const arr = this.applicationForm?.get('step0Form.purchaseOrders') as FormArray | null;
+    const po = arr?.length ? arr.at(0).value : null;
+    return po ? this.pendingFor(this.unitKeyOf(po), this.typeIdOf(po)) : 0;
+  }
+
+  /**
+   * Most EAL this application may ask for.
+   *  • PO balance (after an earlier shortfall) ≥ minimum → whole multiples of it, never more than the PO
+   *    (15,000 in PO → 10,000, never 20,000), and never more than the challans pay for.
+   *  • PO balance below the minimum and no open shortfall → exactly the minimum, if the challans pay for it;
+   *    the missing part is taken from the next PO.
+   */
+  allowedMax(poBalance: number, pending: number, challanLabels: number, min: number, mul: number): number {
+    const floorMul = (v: number) => (mul > 1 ? Math.floor(v / mul) * mul : v);
+    if (pending === 0 && poBalance > 0 && poBalance < min) return challanLabels >= min ? min : 0;
+    return Math.max(0, floorMul(Math.min(poBalance - pending, challanLabels)));
+  }
+
+  private unitKeyOf(po: any): string {
+    const u = this.unitOf(po);
+    return u === null ? 'none' : String(u);
+  }
+
+  private typeIdOf(po: any): number | null {
+    const t = po?.EALTypeId ?? (po?.Items?.length ? po.Items[0].EALTypeId : null);
+    return t === null || t === undefined || t === '' ? null : Number(t);
+  }
+
+  /** POs that can still be used: remaining > 0 and not expired. */
+  private get usablePos(): any[] {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return this.dropdownList.filter(po => {
+      if (this.getPoRemainingEalQty(po) <= 0) return false;
+      if (po.ValidUpto) { const v = new Date(po.ValidUpto); v.setHours(0, 0, 0, 0); if (v < today) return false; }
+      return true;
+    });
+  }
+
+  /** Bottling units that have PO balance, with how many EAL are left in their POs. */
+  get qaUnits(): Array<{ key: string; name: string; remaining: number }> {
+    const map = new Map<string, { key: string; name: string; remaining: number }>();
+    this.usablePos.forEach(po => {
+      const key = this.unitKeyOf(po);
+      const name = key === 'none' ? 'Bottling unit not set on PO' : (po.BottlingUnitName || `Unit ${key}`);
+      const row = map.get(key) || { key, name, remaining: 0 };
+      row.remaining += this.getPoRemainingEalQty(po);
+      map.set(key, row);
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** EAL types available in the chosen unit's POs. */
+  get qaTypes(): Array<{ id: number; name: string; remaining: number }> {
+    if (!this.qaUnitKey) return [];
+    const map = new Map<number, { id: number; name: string; remaining: number }>();
+    this.usablePos.filter(po => this.unitKeyOf(po) === this.qaUnitKey).forEach(po => {
+      const id = this.typeIdOf(po);
+      if (id === null) return;
+      const row = map.get(id) || { id, name: this.getEALTypeName(po), remaining: 0 };
+      row.remaining += this.getPoRemainingEalQty(po);
+      map.set(id, row);
+    });
+    return Array.from(map.values()).sort((a, b) => a.id - b.id);
+  }
+
+  private get qaPos(): any[] {
+    return this.usablePos
+      .filter(po => this.unitKeyOf(po) === this.qaUnitKey && this.typeIdOf(po) === this.qaTypeId)
+      .sort((a, b) => new Date(a.PurchaseOrderDate).getTime() - new Date(b.PurchaseOrderDate).getTime());
+  }
+
+  private get qaChallans(): any[] {
+    return this.challanData
+      .filter(cd => this.getChallanRemainingAmount(cd) > 0)
+      .sort((a, b) => new Date(a.ChallanDate).getTime() - new Date(b.ChallanDate).getTime());
+  }
+
+  get qaRule() { return this.ruleForType(this.qaTypeId); }
+  get qaMin(): number { return Number(this.qaRule.MinApplyQty) || DEFAULT_HOLOGRAM.MinApplyQty; }
+  get qaMultiple(): number { return Number(this.qaRule.ApplyMultiple) || DEFAULT_HOLOGRAM.ApplyMultiple; }
+
+  /** Labels all challans together can pay for (whole spools). */
+  get qaChallanLabels(): number {
+    const amt = this.qaChallans.reduce((s, cd) => s + this.getChallanRemainingAmount(cd), 0);
+    const labels = Math.floor(amt / this.labelCost);
+    const mul = this.qaMultiple;
+    return mul > 1 ? Math.floor(labels / mul) * mul : labels;
+  }
+
+  get qaPoRemaining(): number {
+    return this.qaPos.reduce((s, po) => s + this.getPoRemainingEalQty(po), 0);
+  }
+
+  /** The most this unit / type can ask for now: PO balance and challan balance, whole spools. */
+  get qaMax(): number {
+    return this.allowedMax(this.qaPoRemaining, this.qaPending, this.qaChallanLabels, this.qaMin, this.qaMultiple);
+  }
+
+  /** PO balance below the minimum: the minimum can be given, the rest comes from the next PO. */
+  get qaBelowMinimum(): boolean {
+    return this.qaPending === 0 && this.qaPoRemaining > 0 && this.qaPoRemaining < this.qaMin;
+  }
+
+  onQaUnitChange(): void {
+    const types = this.qaTypes;
+    this.qaTypeId = types.length === 1 ? types[0].id : null;
+    this.qaQty = null;
+    this.qaMessage = '';
+    this.qaOk = false;
+    this.qaShown = false;
+    this.clearSelection();
+    this.poFilters.ealType = '';
+  }
+
+  onQaTypeChange(): void {
+    this.qaTypeId = this.qaTypeId === null || (this.qaTypeId as any) === '' ? null : Number(this.qaTypeId);
+    this.qaMessage = '';
+    this.qaOk = false;
+    this.qaShown = false;
+    if (this.qaQty) this.autoAllocate(); else this.clearSelection();
+  }
+
+  /** Untick every PO and challan. */
+  private clearSelection(): void {
+    this.dropdownList.forEach(p => (p.isSelected = false));
+    this.challanData.forEach(c => (c.isSelected = false));
+    this.purchaseOrderArray.clear();
+    this.challanArray.clear();
+    this.syncBottlingUnit();
+    this.calculateTotal();
+    this.rebuildDemandRows();
+  }
+
+  /** Select the oldest POs (this unit + type) and the oldest challans that cover the quantity. */
+  autoAllocate(): void {
+    this.qaOk = false;
+    const qty = Number(this.qaQty);
+    if (!this.qaUnitKey || this.qaTypeId === null) { this.qaMessage = 'Select the Bottling Unit and the EAL type first.'; return; }
+    if (!qty || qty <= 0) { this.qaMessage = ''; this.qaShown = false; this.clearSelection(); return; }
+    const min = this.qaMin, mul = this.qaMultiple;
+    if (qty < min) { this.qaMessage = `Minimum ${min.toLocaleString('en-IN')} EAL.`; return; }
+    if (mul > 1 && qty % mul !== 0) { this.qaMessage = `Enter the quantity in multiples of ${mul.toLocaleString('en-IN')}.`; return; }
+    const fmt = (n: number) => n.toLocaleString('en-IN');
+    if (qty > this.qaChallanLabels) {
+      this.qaMessage = `Your challans pay for only ${fmt(this.qaChallanLabels)} EAL. Deposit a new challan or enter less.`; return;
+    }
+    if (qty > this.qaMax) {
+      this.qaMessage = this.qaBelowMinimum
+        ? `Your PO balance is ${fmt(this.qaPoRemaining)}. You can apply for exactly ${fmt(this.qaMin)} EAL – ${fmt(this.qaMin - this.qaPoRemaining)} will be adjusted from your next purchase order.`
+        : this.qaPending > 0
+          ? `${fmt(this.qaPending)} EAL of an earlier application are still to be adjusted from your purchase orders. You can apply for up to ${fmt(this.qaMax)} EAL.`
+          : `Your purchase orders of this bottling unit allow up to ${fmt(this.qaMax)} EAL.`;
+      return;
+    }
+
+    this.clearSelection();
+    // POs – oldest first until the quantity (+ an earlier shortfall) is covered
+    let need = qty + this.qaPending;
+    for (const po of this.qaPos) {
+      if (need <= 0) break;
+      po.isSelected = true;
+      this.purchaseOrderArray.push(this.fb.control(po));
+      need -= this.getPoRemainingEalQty(po);
+    }
+    // challans – oldest first until the label cost is covered
+    let needAmt = Math.round(qty * this.labelCost * 100) / 100;
+    for (const cd of this.qaChallans) {
+      if (needAmt <= 0) break;
+      cd.isSelected = true;
+      this.challanArray.push(this.fb.control(cd));
+      needAmt = Math.round((needAmt - this.getChallanRemainingAmount(cd)) * 100) / 100;
+    }
+
+    this.poFilters.ealType = this.getEALTypeName(this.purchaseOrderArray.at(0)?.value) || '';
+    this.syncBottlingUnit();
+    this.calculateTotal();
+    this.rebuildDemandRows();
+    // the demand row of this EAL type gets the quantity
+    const row = this.quantities.controls.find(c => Number(c.get('ealType')?.value) === Number(this.qaTypeId));
+    row?.get('quantity')?.setValue(qty);
+    row?.get('quantity')?.markAsTouched();
+    this.calculateTotal();
+    this.qaOk = true;
+    this.qaShown = true;
+    this.qaMessage = `${this.purchaseOrderArray.length} purchase order(s) and ${this.challanArray.length} challan(s) selected automatically. You can change them below.`;
+    if (this.qaShortNow > 0)
+      this.qaMessage += ` PO is short by ${this.qaShortNow.toLocaleString('en-IN')} – it will be adjusted from your next purchase order.`;
+  }
+
+  // ------------------------------------------------------------------ summary under "Bottling Unit & Total EAL Quantity"
+  get qaLabelCost(): number { return this.labelCost; }
+  get qaCost(): number { return Math.round(this.totalEnteredQuantity * this.labelCost * 100) / 100; }
+
+  /** How much of each selected PO this application uses (oldest first). */
+  get qaPoBreakdown(): Array<{ no: string; type: string; balance: number; take: number; left: number }> {
+    let need = this.totalEnteredQuantity + this.selectedPending;
+    return [...(this.purchaseOrderArray.value || [])]
+      .sort((a: any, b: any) => new Date(a.PurchaseOrderDate).getTime() - new Date(b.PurchaseOrderDate).getTime())
+      .map((po: any) => {
+        const balance = this.getPoRemainingEalQty(po);
+        const take = Math.max(0, Math.min(balance, need));
+        need -= take;
+        return { no: po.PurchaseOrderNo, type: String(po.EALTypeId ?? ''), balance, take, left: balance - take };
+      });
+  }
+
+  /** How much of each selected challan this application uses (oldest first). */
+  get qaChallanBreakdown(): Array<{ no: string; balance: number; take: number; left: number }> {
+    let need = this.qaCost;
+    return [...(this.challanArray.value || [])]
+      .sort((a: any, b: any) => new Date(a.ChallanDate).getTime() - new Date(b.ChallanDate).getTime())
+      .map((cd: any) => {
+        const balance = this.getChallanRemainingAmount(cd);
+        const take = Math.round(Math.max(0, Math.min(balance, need)) * 100) / 100;
+        need = Math.round((need - take) * 100) / 100;
+        return { no: cd.ChallanNo, balance, take, left: Math.round((balance - take) * 100) / 100 };
+      });
+  }
+
+  /** Selected POs / challans do not allow the quantity (after manual changes). */
+  get qaShortfall(): boolean {
+    const qty = this.totalEnteredQuantity;
+    return qty > 0 && (qty > this.maxApplicableQuantity || this.totalChallanAmount + 0.001 < this.qaCost);
+  }
+
+  /** Labels of this application without PO cover (taken from the next PO). */
+  get qaShortNow(): number {
+    return Math.max(0, this.totalEnteredQuantity + this.selectedPending - this.totalQuantity);
+  }
+
   // ------------------------------------------------------------------ bottling unit from the PO
   /** Bottling unit id of a PO row (null when the PO has none yet). */
   unitOf(po: any): number | null {
@@ -589,6 +851,7 @@ export class ApplicationfromClComponent implements OnInit {
 
   onChallanChange(challan: any, event: Event) {
     const isChecked = (event.target as HTMLInputElement).checked;
+    if (this.qaOk) { this.qaOk = false; this.qaMessage = 'You changed the challans by hand – check the totals below.'; }
 
     if (isChecked) {
       if (this.getChallanRemainingAmount(challan) <= 0) {
@@ -922,9 +1185,11 @@ export class ApplicationfromClComponent implements OnInit {
       (sum: number, curr: any) => sum + Number(curr.quantity || 0), 0
     );
 
-    if (totalAppliedDemand > this.totalQuantity) {
+    // Same limit as the form: a PO below the minimum may still give the minimum (rest adjusted from the next PO)
+    const maxAllowed = this.maxApplicableQuantity;
+    if (totalAppliedDemand > maxAllowed) {
       this.toastService.show(
-        `Applied EAL quantity (${totalAppliedDemand}) exceeds selected PO remaining quantity (${this.totalQuantity}).`,
+        `Applied EAL quantity (${totalAppliedDemand}) exceeds the quantity you can apply for (${maxAllowed}).`,
         { class: 'danger' }
       );
       return;
@@ -996,7 +1261,7 @@ export class ApplicationfromClComponent implements OnInit {
         this.resetForm();
         this.loadSupplierPurchaseOrderDetails();
         this.loadSupplierChallanDetails();
-        this.router.navigate(['/my-applications']);
+        this.router.navigate(['/applicationHistory']);
       },
       error: (err) => {
         console.error('Submission failed full error:', err);
@@ -1126,7 +1391,7 @@ export class ApplicationfromClComponent implements OnInit {
 
   /** Rule of the selected POs' EAL type (Hologram Master): minimum and "multiple of". */
   get selectedRule() {
-    const type = this.purchaseOrderArray.value?.[0]?.EALTypeId;
+    const type = this.purchaseOrderArray?.value?.[0]?.EALTypeId;
     return this.ruleForType(type);
   }
   get minApplyQty(): number { return Number(this.selectedRule.MinApplyQty) || DEFAULT_HOLOGRAM.MinApplyQty; }
@@ -1144,21 +1409,21 @@ export class ApplicationfromClComponent implements OnInit {
 
   /** Labels this application can ask for: the smaller of PO remaining and what the challan pays for. */
   get maxApplicableQuantity(): number {
-    // whole spools only: rounded down to the "multiple of" value from Hologram Master
-    const max = Math.min(this.totalQuantity, this.totalHologramLabels);
-    const mul = this.applyMultiple;
-    return mul > 1 ? Math.floor(max / mul) * mul : max;
+    // whole spools only; a PO below the minimum may give exactly the minimum (rest from the next PO)
+    return this.allowedMax(this.totalQuantity, this.selectedPending, this.totalHologramLabels, this.minApplyQty, this.applyMultiple);
   }
 
   totalQuantityValidator() {
     return (formArray: FormArray) => {
+      // runs once while the form is still being built (constructor) – nothing to check yet
+      if (!this.applicationForm || !this.purchaseOrderArray) return null;
       const total = formArray.controls.reduce((sum: number, control: AbstractControl) => {
         const qty = control.get('quantity')?.value;
         return sum + (qty ? +qty : 0);
       }, 0);
 
-      // Available limit is the lower of Permissible Hologram Volume (Challan) and Selected PO Remaining EAL Qty
-      const maxAllowed = Math.min(this.totalHologramLabels, this.totalQuantity);
+      // Available limit: PO (with the minimum / shortfall rule) and what the challans pay for
+      const maxAllowed = this.maxApplicableQuantity;
       return total <= maxAllowed ? null : { exceedsAvailable: true };
     };
   }
@@ -1173,6 +1438,7 @@ export class ApplicationfromClComponent implements OnInit {
     this.challanArray.clear();
     this.quantities.clear();
     this.poFilters.ealType = '';
+    this.qaUnitKey = ''; this.qaTypeId = null; this.qaQty = null; this.qaMessage = ''; this.qaOk = false; this.qaShown = false;
     this.currentStep2 = 0;
     this.getCurrentFinancialYear();
     this.loadSupplierDetails();

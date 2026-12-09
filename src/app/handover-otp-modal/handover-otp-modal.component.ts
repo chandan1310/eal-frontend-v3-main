@@ -1,5 +1,6 @@
 import { inject as injectFv } from '@angular/core';
 import { FileViewerService } from '../shared/file-viewer.service';
+import { GatePassService } from '../shared/gate-pass.service';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { StockService } from '../services/stock.service';
@@ -8,6 +9,8 @@ import { OfficeService } from '../services/office.service';
 import { PdfSignService } from '../services/pdf-sign.service';
 import { SidebarComponent } from '../sidebar/sidebar.component'; 
 import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 
 declare var bootstrap: any;
 
@@ -22,6 +25,12 @@ declare var bootstrap: any;
 export class HandoverOtpModalComponent implements OnInit {
   /** Images / PDFs open inside the app (no new tab, no URL shown). */
   private fileViewer = injectFv(FileViewerService);
+  private gatePass = injectFv(GatePassService);
+
+  /** Gate Pass: issued when the receiving OTP is verified here. */
+  openGatePass(app: any, mode: 'preview' | 'print' | 'download'): void {
+    this.gatePass.openWithPermit(Number(app.AppId ?? app.appId ?? app.Id), mode);
+  }
 
   applications: any[] = [];
   loader: boolean = false;
@@ -39,11 +48,12 @@ export class HandoverOtpModalComponent implements OnInit {
     FinancialYear: null,
     Month: null,
     DateFrom: null,
-    userType: 'FL',
+    userType: null,          // all liquor types by default (FL, CL, Hotel / Bar)
     Status: 14 
   };
 
   userTypeList = [
+    { id: null, name: 'All' },
     { id: 'CL', name: 'Country Liquor' },
     { id: 'FL', name: 'Foreign Liquor' }
   ];
@@ -88,7 +98,15 @@ export class HandoverOtpModalComponent implements OnInit {
     );
     payload['Status'] = 14; 
 
-    this.officeService.getAllApplications(payload).subscribe({
+    // The API lists one liquor type per call: for "All" ask FL, CL and Hotel / Bar and put them together
+    const source$ = this.filters.userType
+      ? this.officeService.getAllApplications(payload)
+      : forkJoin(['FL', 'CL', 'HB'].map(t =>
+          this.officeService.getAllApplications({ ...payload, userType: t }).pipe(catchError(() => of([])))))
+        .pipe(map((lists: any[]) => ([] as any[]).concat(...lists.map(l => l || []))
+          .sort((a: any, b: any) => new Date(b.CreateDate).getTime() - new Date(a.CreateDate).getTime())));
+
+    source$.subscribe({
       next: (data: any) => {
         this.applications = (data || []).map((app: any) => {
           let req_fl_spirit_qty = 0, req_fl_malt_qty = 0, req_cl_plain_qty = 0, req_cl_masala_qty = 0;
@@ -100,7 +118,9 @@ export class HandoverOtpModalComponent implements OnInit {
               req_cl_masala_qty += Number(d.req_cl_masala_qty || 0);
             });
           }
-          return { ...app, groupedData: { req_fl_spirit_qty, req_fl_malt_qty, req_cl_plain_qty, req_cl_masala_qty } };
+          let req_hotel_bar_qty = 0;
+          (app.ApplicationDetails || []).forEach((d: any) => req_hotel_bar_qty += Number(d.req_hotel_bar_qty || 0));
+          return { ...app, groupedData: { req_fl_spirit_qty, req_fl_malt_qty, req_cl_plain_qty, req_cl_masala_qty, req_hotel_bar_qty } };
         });
         this.loader = false;
         this.cdr.detectChanges();
@@ -113,12 +133,21 @@ export class HandoverOtpModalComponent implements OnInit {
     });
   }
 
+  /** "All" view: the labels of the application, only the types it has (e.g. "Spirit 2,000"). */
+  labelsText(app: any): string {
+    const g = app?.groupedData || {};
+    const parts = [['Spirit', g.req_fl_spirit_qty], ['Malt', g.req_fl_malt_qty], ['Plain', g.req_cl_plain_qty],
+                   ['Masala', g.req_cl_masala_qty], ['Hotel / Bar', g.req_hotel_bar_qty]]
+      .filter(([, q]) => Number(q) > 0).map(([n, q]) => `${n} ${Number(q).toLocaleString('en-IN')}`);
+    return parts.join(', ') || '-';
+  }
+
   resetFilters(): void {
     this.filters = {
       FinancialYear: this.currentFinancialYear,
       Month: null,
       DateFrom: null,
-      userType: 'FL',
+      userType: null,          // all liquor types by default (FL, CL, Hotel / Bar)
       Status: 14
     };
     this.fetchIssuedApplications();
@@ -142,8 +171,8 @@ export class HandoverOtpModalComponent implements OnInit {
 
   isHandoverVerified(app: any): boolean {
     if (!app || !app.AppId) return false;
-    const localVerified = localStorage.getItem(`handover_${app.AppId}`) === 'true';
-    return localVerified || app.IsHandoverVerified === true || app.DeliveryStatus === 'Completed' || app.HandoverDate != null;
+    // only what the server says: the browser flag "handover_<AppId>" was wrong after the AppIds started again from 1
+    return app.IsHandoverVerified === true || app.DeliveryStatus === 'Completed' || !!app.GatePassNo;
   }
 
   openHandoverOtpModal(app: any) {
@@ -182,7 +211,7 @@ export class HandoverOtpModalComponent implements OnInit {
     this.officeService.verifyReceivingOtp({ AppId: appId, Otp: this.enteredReceivingOtp.trim() }).subscribe({
       next: (res: any) => {
         this.toastService.show(res.message || 'Receiving OTP verified successfully.', { class: 'success' });
-        localStorage.setItem(`handover_${appId}`, 'true');
+        localStorage.removeItem(`handover_${appId}`);   // old browser flag, no longer used
 
         const index = this.applications.findIndex((x: any) => Number(x.AppId) === appId);
         if (index !== -1) {
@@ -190,6 +219,8 @@ export class HandoverOtpModalComponent implements OnInit {
         }
         this.closeHandoverOtpModal();
         this.cdr.detectChanges();
+        // gate pass is issued with the OTP check – open it straight away for printing
+        if (res?.gatePassNo) this.gatePass.openWithPermit(appId, 'preview');
       },
       error: (err: any) => this.toastService.show(err.error?.message || 'Invalid or expired OTP', { class: 'danger' })
     });

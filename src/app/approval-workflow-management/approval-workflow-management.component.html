@@ -5,13 +5,168 @@
 
   <div class="container-fluid mx-auto main-content">
 
+    <!-- ================= 0. Which workflow: FL / CL or Hotel / Bar ================= -->
+    <div class="wf-tabs mb-3">
+      <button type="button" [class.on]="tab === 'FLCL'" (click)="setTab('FLCL')" [disabled]="saving">
+        <i class="fa fa-industry me-1"></i> FL / CL <small>Supplier → Commissioner</small>
+      </button>
+      <button type="button" [class.on]="tab === 'HB'" (click)="setTab('HB')" [disabled]="saving">
+        <i class="fa fa-glass me-1"></i> Hotel / Bar (HB) <small>Bar → District</small>
+      </button>
+      <button type="button" [class.on]="tab === 'AP'" (click)="setTab('AP')" [disabled]="saving">
+        <i class="fa fa-id-card-o me-1"></i> Auth Person Workflow <small>Verify new persons</small>
+      </button>
+    </div>
+
+    <!-- ================= Tab 3: Auth Person Workflow (same screen as the old menu, own tables) ================= -->
+    @if (tab === 'AP') {
+    <div class="apw-tab">
+    <!-- header -->
+    <div class="apw-card apw-head">
+      <div>
+        <h5 class="fw-bold mb-1"><i class="fa fa-id-card me-2 text-primary"></i> Auth Person Verification Workflow</h5>
+        <div class="small text-muted">Who verifies a new authorised person, in which order. Last level verifies = person becomes Active.</div>
+        @if (apCfg?.Installed) {
+        <div class="apw-chain mt-3">
+          <span class="apw-chip start">Supplier adds</span>
+          @for (l of apActiveLevels; track l.LevelId) { <span class="apw-arrow">→</span><span class="apw-chip">{{ l.LevelName }}</span> }
+          <span class="apw-arrow">→</span><span class="apw-chip end">Active</span>
+        </div>
+        }
+      </div>
+      @if (apCfg?.Installed) {
+      <div class="apw-switch-box" [class.on]="apCfg?.Enabled">
+        <label class="apw-switch">
+          <input type="checkbox" [checked]="apCfg?.Enabled" [disabled]="apSaving" (change)="apToggleEnabled($any($event.target).checked)">
+          <span class="track"><span class="knob"></span></span>
+          <b>Workflow {{ apCfg?.Enabled ? 'ON' : 'OFF' }}</b>
+        </label>
+        <div class="small mt-1">{{ apCfg?.Enabled ? 'Each level verifies in order.' : 'One-step verification (old way).' }}</div>
+      </div>
+      }
+    </div>
+
+    @if (apLoading && !apCfg) {
+      <div class="text-center text-muted py-5"><i class="fa fa-spinner fa-spin me-1"></i> Loading…</div>
+    } @else if (apCfg && !apCfg.Installed) {
+      <div class="alert alert-warning mt-3">Run <code>Database/014_AuthPerson_Verification_Workflow.sql</code> in SSMS first.</div>
+    } @else if (apCfg) {
+
+    @if (!apCfg.Enabled) {
+    <div class="alert alert-warning d-flex align-items-center gap-2 mt-3 mb-0">
+      <i class="fa fa-exclamation-triangle"></i>
+      <div><b>Workflow is OFF.</b> Section / DEO users will not get requests until you switch it <b>ON</b> (top right).
+        After switching ON, those users log out and log in once to see the <b>Verify Auth Persons</b> menu.</div>
+    </div>
+    }
+
+    <!-- levels -->
+    <div class="apw-card mt-3 p-0">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
+        <div><b>Verification levels</b> <span class="small text-muted">(top to bottom = order)</span></div>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm" style="width:220px" placeholder="New level name" [(ngModel)]="apNewLevelName" (keyup.enter)="apAddLevel()">
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="apSaving || !apNewLevelName.trim()" (click)="apAddLevel()"><i class="fa fa-plus me-1"></i> Add level</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0 apw-table">
+          <thead><tr><th style="width:70px">#</th><th style="width:220px">Level</th><th style="width:170px">Work</th><th>Users</th><th class="text-center" style="width:90px">Pending</th><th class="text-center" style="width:120px">Actions</th></tr></thead>
+          <tbody>
+            @for (l of apActiveLevels; track l.LevelId; let first = $first; let last = $last) {
+            <tr>
+              <td>
+                <div class="apw-order">
+                  <button type="button" class="btn btn-link btn-sm p-0" [disabled]="first || apSaving" (click)="apMove(l, -1)"><i class="fa fa-chevron-up"></i></button>
+                  <span class="apw-num">{{ l.Position }}</span>
+                  <button type="button" class="btn btn-link btn-sm p-0" [disabled]="last || apSaving" (click)="apMove(l, 1)"><i class="fa fa-chevron-down"></i></button>
+                </div>
+              </td>
+              <td>
+                @if (apEditId === l.LevelId) {
+                  <input class="form-control form-control-sm" [(ngModel)]="apEditName" (keyup.enter)="apSaveEdit(l)" (blur)="apSaveEdit(l)">
+                } @else { <b>{{ l.LevelName }}</b> }
+              </td>
+              <td>
+                @if (l.IsLast) { <span class="badge bg-success">Verify → Active · Return back · Reject</span> }
+                @else if (l.Position === 1) { <span class="badge bg-light text-dark border">Verify → next · Return to supplier</span> }
+                @else { <span class="badge bg-light text-dark border">Verify → next · Return back</span> }
+              </td>
+              <td>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                  @for (u of l.Users; track u.MapId) {
+                    <span class="apw-user"><i class="fa fa-user-circle me-1"></i>{{ apUserLabel(u) }}
+                      <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-muted" [disabled]="apSaving" (click)="apRemoveUser(u)">×</button></span>
+                  } @empty { <span class="small text-danger"><i class="fa fa-exclamation-circle"></i> No user – add one</span> }
+                </div>
+                <div class="d-flex gap-2">
+                  <select class="form-select form-select-sm" [ngModel]="apAddUserSel[l.LevelId] ?? null" (ngModelChange)="apAddUserSel[l.LevelId] = $event">
+                    <option [ngValue]="null">Select user to add… ({{ apUsersNotIn(l).length }} available)</option>
+                    @for (u of apUsersNotIn(l); track u.UserId) { <option [ngValue]="u.UserId">{{ apUserLabel(u) }}</option> }
+                  </select>
+                  <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="apSaving" (click)="apAddUser(l)">Add</button>
+                </div>
+              </td>
+              <td class="text-center">{{ l.Pending }}</td>
+              <td class="text-center">
+                <button type="button" class="btn btn-sm btn-light border me-1" title="Rename" (click)="apStartEdit(l)"><i class="fa fa-pencil"></i></button>
+                <button type="button" class="btn btn-sm btn-light border me-1" title="Pause" [disabled]="apSaving" (click)="apToggleLevel(l)"><i class="fa fa-pause text-warning"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Delete" [disabled]="apSaving" (click)="apDeleteLevel(l)"><i class="fa fa-trash text-danger"></i></button>
+              </td>
+            </tr>
+            } @empty {
+            <tr><td colspan="6" class="text-center text-muted py-4">No active level. Add one above.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    @if (apPausedLevels.length) {
+    <button type="button" class="btn btn-link px-0 mt-2" (click)="apShowPaused = !apShowPaused">
+      <i class="fa" [class.fa-chevron-down]="apShowPaused" [class.fa-chevron-right]="!apShowPaused"></i> Paused levels ({{ apPausedLevels.length }})
+    </button>
+    @if (apShowPaused) {
+      @for (l of apPausedLevels; track l.LevelId) {
+      <div class="apw-card d-flex justify-content-between align-items-center py-2 mb-2">
+        <b>{{ l.LevelName }}</b>
+        <div>
+          <button type="button" class="btn btn-sm btn-outline-success me-1" [disabled]="apSaving" (click)="apToggleLevel(l)"><i class="fa fa-play me-1"></i> Use again</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="apSaving" (click)="apDeleteLevel(l)"><i class="fa fa-trash"></i></button>
+        </div>
+      </div>
+      }
+    }
+    }
+
+    <div class="apw-card mt-3 small text-muted">
+      <b class="text-dark">How it works:</b>
+      Supplier adds a person → <b>first level</b> verifies → … → <b>last level</b> verifies (person becomes Active) or rejects.
+      <b>Return</b> goes one level back (e.g. DEO → Section); only the first level returns it to the supplier, who corrects and resubmits – it then starts again from the first level.
+      Users added here get the <b>Verify Auth Persons</b> menu automatically when the workflow is ON (log out / log in once).
+    </div>
+    }
+    </div>
+    } @else {
+
     <!-- ================= 1. Header: workflow ON / OFF ================= -->
     <div class="card glass-card mb-4">
       <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
           <div>
-            <h6 class="section-header mb-1"><i class="fa fa-sitemap me-2"></i>Approval Workflow</h6>
-            <div class="text-muted small">Check Demand Raise – who approves, in which order</div>
+            <h6 class="section-header mb-1"><i class="fa fa-sitemap me-2"></i>Approval Workflow – {{ tab === 'HB' ? 'Hotel / Bar (HB)' : tab === 'AP' ? 'Authorised Person' : 'FL / CL' }}</h6>
+            <div class="text-muted small">
+              @if (tab === 'HB') { Hotel / Bar applications – the bar gets its EAL from the District. Own levels and users, separate from FL / CL.
+                <div class="wf-hb-help mt-2">
+                  <i class="fa fa-lightbulb-o me-1"></i>
+                  A bar's application goes only to <strong>its own district</strong> (the district in the bar's profile).
+                  Levels marked “own district only” show each officer only the bars of their District (User Master).
+                  A level linked to the District role covers every District login automatically; for other levels add one user per district – use “District coverage” below.
+                </div>
+              }
+              @else if (tab === 'AP') { New authorised persons added by suppliers, bars and districts – who verifies them, in which order. The last level makes the person Active. }
+              @else { FL / CL supplier applications – Check Demand Raise, who approves, in which order. }
+            </div>
           </div>
 
           @if (config) {
@@ -21,11 +176,11 @@
               <label class="form-check-label fw-bold" for="wfOn">Workflow {{ workflowOn ? 'ON' : 'OFF' }}</label>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-              <span class="small text-muted">For:</span>
+              @if (!isAP) { <span class="small text-muted">For:</span> }
               @for (t of userTypeOptions; track t) {
               <div class="form-check form-check-inline m-0">
                 <input class="form-check-input" type="checkbox" [id]="'ut_' + t" [checked]="userTypes.includes(t)"
-                  (change)="toggleUserType(t, $any($event.target).checked)" [disabled]="saving">
+                  (change)="toggleUserType(t, $any($event.target).checked)" [disabled]="saving || tab === 'HB'">
                 <label class="form-check-label small" [for]="'ut_' + t">{{ t }}</label>
               </div>
               }
@@ -63,7 +218,7 @@
     </div>
 
     @if (accessDenied) {
-    <div class="alert alert-danger"><i class="fa fa-lock me-2"></i>{{ accessDenied }}</div>
+    <div class="alert alert-danger d-flex align-items-center justify-content-between gap-2 flex-wrap"><span><i class="fa fa-lock me-2"></i>{{ accessDenied }}</span><button type="button" class="btn btn-sm btn-outline-danger" (click)="load()"><i class="fa fa-refresh me-1"></i> Retry</button></div>
     } @else {
 
     @if (loading && !config) {
@@ -88,12 +243,22 @@
               }
             </select>
           </div>
+          @if (!isAP) {
           <div class="col-12 col-lg-5">
             <div class="form-check">
               <input class="form-check-input" type="checkbox" id="lvlDistrict" [(ngModel)]="levelForm.IsDistrictScoped">
               <label class="form-check-label small" for="lvlDistrict">Users of this level see only their own district</label>
             </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="lvlUnit" [(ngModel)]="levelForm.IsUnitScoped">
+              <label class="form-check-label small" for="lvlUnit">Users of this level see only their own bottling plant (Distilleries Office)</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="lvlLocal" [(ngModel)]="levelForm.LocalOnly">
+              <label class="form-check-label small" for="lvlLocal">Only local (in-state) plants – outside-state applications skip this level</label>
+            </div>
           </div>
+          }
         </div>
         <div class="d-flex flex-wrap gap-2 justify-content-end mt-3">
           <button class="btn btn-reset-outline" (click)="showLevelForm = false" [disabled]="saving">Cancel</button>
@@ -159,33 +324,108 @@
               <td>
                 <div class="fw-bold text-dark">{{ l.LevelName }}</div>
                 @if (l.IsDistrictScoped) { <div class="small text-muted"><i class="fa fa-map-marker me-1"></i>own district only</div> }
+                @if (l.IsUnitScoped) { <div class="small text-muted"><i class="fa fa-industry me-1"></i>own bottling plant only</div> }
+                @if (l.LocalOnly) { <div class="small text-muted" title="Applications of plants outside the state go straight to the next level"><i class="fa fa-map-pin me-1"></i>local plants only – outside-state skip</div> }
               </td>
               <td class="small">
+                @if (isAP) {
+                  @if (l.IsFinal) { <span class="badge bg-success">Verify (person becomes Active) / Return / Reject</span> }
+                  @else { <span class="badge bg-light text-dark border">Verify / Return</span> }
+                } @else {
                 @switch (responsibilityOf(l)) {
-                @case ('FIRST') { <span class="badge bg-info text-dark">Assign Labels + Accept · answers queries</span> }
+                @case ('REVIEW') { <span class="badge bg-light text-dark border">Accept · answers queries</span> }
+                @case ('FIRST') { <span class="badge bg-info text-dark"><i class="fa fa-tags me-1"></i>Assign Labels + Accept · answers queries</span> }
                 @case ('FINAL') { <span class="badge bg-success">Final Accept / Query / Reject + Digital Sign + Permit</span> }
                 @default {
                   @if (l.CanFinalApprove) {
                   <span class="badge bg-success">Final Accept / Send to {{ nextLevelName(l) }} / Query / Reject + Digital Sign + Permit</span>
                   } @else {
-                  <span class="badge bg-light text-dark border">Review + Accept / Query</span>
+                  <span class="badge bg-light text-dark border">Accept · Query</span>
                   }
                 }
                 }
                 @if (responsibilityOf(l) === 'MIDDLE') {
-                <label class="wf-final-switch" [title]="'Allow ' + l.LevelName + ' to give the final approval itself'">
+                <label class="wf-final-switch" [title]="'Give ' + l.LevelName + ' the final power for every application'">
                   <input type="checkbox" [checked]="!!l.CanFinalApprove" [disabled]="saving" (change)="toggleFinalAuthority(l, $any($event.target).checked)">
                   <span class="wf-fs-track"><span class="wf-fs-knob"></span></span>
-                  <span>Final authority</span>
+                  <span>Final Accept / Query / Reject + Digital Sign + Permit</span>
                 </label>
+                @if (!l.CanFinalApprove) {
+                <div class="small text-muted mt-1"><i class="fa fa-undo me-1"></i>Switch OFF: gets the final work only when {{ nextLevelName(l) }} presses <b>Revert</b>.</div>
+                }
+                }
+                @if (responsibilityOf(l) === 'REVIEW' || responsibilityOf(l) === 'FIRST') {
+                <div class="small text-muted mt-1"><i class="fa fa-lock me-1"></i>Can never give the final approval.</div>
+                }
                 }
               </td>
               <td class="wf-users-cell">
+                @if (l.IsUnitScoped) {
+                <!-- Distilleries Office: one line per officer with his bottling plant(s) -->
+                <div class="wf-plant-users mb-2">
+                  @for (o of officersOf(l); track $index) {
+                  <div class="wf-plant-user">
+                    <div class="wf-pu-head">
+                      <span class="wf-pu-name"><i class="fa fa-user-circle-o me-1"></i>{{ o.FullName || o.Username }}</span>
+                      @if (unitsOfUser(o.UserId).length) {
+                      <button type="button" class="wf-pu-count" (click)="showPlants[o.UserId] = !showPlants[o.UserId]">
+                        <i class="fa fa-industry me-1"></i>{{ unitsOfUser(o.UserId).length }} plant(s)
+                        <i class="fa ms-1" [class.fa-chevron-down]="!showPlants[o.UserId]" [class.fa-chevron-up]="showPlants[o.UserId]"></i>
+                      </button>
+                      } @else { <span class="small text-danger"><i class="fa fa-exclamation-circle"></i> no plant</span> }
+                      <select class="wf-pu-add" [disabled]="saving" [ngModel]="null" (ngModelChange)="givePlant(l, o, $event)" title="Give a bottling plant">
+                        <option [ngValue]="null">+ plant</option>
+                        @for (g of plantGroups(l, o); track g.label) {
+                        <optgroup [label]="g.label">
+                          @for (u of g.items; track u.UnitId) { <option [ngValue]="+u.UnitId">{{ u.text }}</option> }
+                        </optgroup>
+                        }
+                      </select>
+                      @if (o.Source === 'Mapping') {
+                      <button class="wf-chip-x ms-auto" title="Remove officer from this level" (click)="removeUser(o)" [disabled]="saving"><i class="fa fa-trash-o"></i></button>
+                      }
+                    </div>
+                    @if (showPlants[o.UserId]) {
+                    <ul class="wf-pu-list">
+                      @for (uid of unitsOfUser(o.UserId); track uid) {
+                      <li>{{ unitName(uid) }}
+                        <button class="wf-chip-x" title="Take this plant away" (click)="removePlant(o, uid)" [disabled]="saving">&times;</button></li>
+                      }
+                    </ul>
+                    }
+                  </div>
+                  } @empty {
+                  <span class="text-danger small"><i class="fa fa-exclamation-circle me-1"></i>No officer – add one with his plant</span>
+                  }
+                </div>
+                @if (unitsWithoutOfficer(l).length) {
+                <div class="small mb-1">
+                  <button type="button" class="btn btn-link btn-sm p-0 text-danger text-decoration-none" (click)="showNoOfficer[l.LevelId] = !showNoOfficer[l.LevelId]">
+                    <i class="fa fa-exclamation-triangle me-1"></i>{{ unitsWithoutOfficer(l).length }} plant(s) without officer
+                    <i class="fa ms-1" [class.fa-chevron-down]="!showNoOfficer[l.LevelId]" [class.fa-chevron-up]="showNoOfficer[l.LevelId]"></i>
+                  </button>
+                  @if (showNoOfficer[l.LevelId]) {
+                  <div class="wf-no-officer">@for (n of unitsWithoutOfficer(l); track n) { <span>{{ n }}</span> }</div>
+                  }
+                </div>
+                }
+                <div class="d-flex gap-1 wf-add-user">
+                  <select class="form-select form-select-sm soft-input" [(ngModel)]="userToAdd[l.LevelId]" [disabled]="saving">
+                    <option [ngValue]="null">+ Add officer…</option>
+                    @for (u of candidatesFor(l); track u.userId) {
+                    <option [ngValue]="u.userId" [disabled]="u.disabled">{{ u.label }}</option>
+                    }
+                  </select>
+                  <button class="btn btn-sm btn-filter-primary px-3" (click)="addUser(l)" [disabled]="saving || !userToAdd[l.LevelId]">Add</button>
+                </div>
+                <div class="small text-muted mt-1"><i class="fa fa-info-circle me-1"></i>Add the officer, then give his plant with <b>+ plant</b> on his line.</div>
+                } @else {
                 <div class="d-flex flex-wrap gap-1 mb-2">
                   @for (o of officersOf(l); track $index) {
                   <span class="wf-user-chip" [title]="o.Source === 'Role' ? 'Added through the user\'s role' : ''">
                     <i class="fa fa-user-circle-o"></i>
                     {{ o.FullName || o.Username }}<span class="text-muted">&nbsp;({{ o.Username }})</span>
+                    @if (l.IsDistrictScoped && districtNameOf(o)) { <span class="wf-dist-tag"><i class="fa fa-map-marker"></i> {{ districtNameOf(o) }}</span> }
                     @if (o.Source === 'Mapping') {
                     <button class="wf-chip-x" title="Remove from this level" (click)="removeUser(o)" [disabled]="saving">&times;</button>
                     } @else {
@@ -196,15 +436,24 @@
                   <span class="text-danger small"><i class="fa fa-exclamation-circle me-1"></i>No user – add one</span>
                   }
                 </div>
+                @if (l.IsDistrictScoped) {
+                <div class="small text-muted mb-1"><i class="fa fa-info-circle me-1"></i>Each user works only for their own District (User Master) – add one user per district. See “District coverage” below.</div>
+                }
+                @if (officersWithoutDistrict(l).length) {
+                <div class="small text-danger mb-1"><i class="fa fa-exclamation-triangle me-1"></i>No District set for:
+                  @for (o of officersWithoutDistrict(l); track o.UserId; let lastO = $last) { <strong>{{ o.FullName || o.Username }}</strong>@if (!lastO) {, } }
+                  – they will see no application.</div>
+                }
                 <div class="d-flex gap-1 wf-add-user">
                   <select class="form-select form-select-sm soft-input" [(ngModel)]="userToAdd[l.LevelId]" [disabled]="saving">
                     <option [ngValue]="null">+ Add user…</option>
                     @for (u of candidatesFor(l); track u.userId) {
-                    <option [ngValue]="u.userId">{{ u.label }}</option>
+                    <option [ngValue]="u.userId" [disabled]="u.disabled">{{ u.label }}</option>
                     }
                   </select>
                   <button class="btn btn-sm btn-filter-primary px-3" (click)="addUser(l)" [disabled]="saving || !userToAdd[l.LevelId]">Add</button>
                 </div>
+                }
               </td>
               <td class="text-center">{{ l.PendingCount || 0 }}</td>
               <td class="text-center text-nowrap">
@@ -232,6 +481,78 @@
         </table>
       </div>
     </div>
+
+    <!-- ================= District coverage (district-scoped levels, e.g. Hotel / Bar) ================= -->
+    @if (districtLevels.length && districts.length) {
+    <div class="card table-card border-standard shadow-sm mt-4">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center p-3 border-bottom">
+        <div>
+          <span class="fw-bold text-dark"><i class="fa fa-map me-1"></i>District coverage</span>
+          <div class="small text-muted">Each application goes to the officers of its own district only. Every district needs a user at every level below, otherwise its applications wait there.</div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="wf-cov-pill ok"><i class="fa fa-check"></i> {{ coverageSummary.full }} / {{ coverageSummary.districts }} complete</span>
+          @if (coverageSummary.gaps) { <span class="wf-cov-pill gap"><i class="fa fa-exclamation-circle"></i> {{ coverageSummary.gaps }} with a gap</span> }
+          @if (coverageSummary.stuck) { <span class="wf-cov-pill stuck"><i class="fa fa-clock-o"></i> {{ coverageSummary.stuck }} application(s) waiting with no user</span> }
+          <div class="form-check form-switch m-0 ms-2">
+            <input class="form-check-input" type="checkbox" id="covGaps" [(ngModel)]="onlyGaps">
+            <label class="form-check-label small" for="covGaps">Only districts with a gap</label>
+          </div>
+        </div>
+      </div>
+      <div class="table-responsive-scroll wf-cov-scroll">
+        <table class="table table-bordered-custom mb-0 wf-cov-table">
+          <thead>
+            <tr>
+              <th>DISTRICT</th>
+              @for (l of districtLevels; track l.LevelId) { <th>{{ l.Sequence }}. {{ l.LevelName }}</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of coverageRows; track r.d.DistrictId) {
+            <tr [class.wf-cov-row-stuck]="r.stuck > 0">
+              <td class="fw-semibold text-nowrap">
+                {{ r.d.DistrictName }}
+                @if (r.pending) { <span class="badge bg-light text-dark border ms-1" title="Applications pending in this district">{{ r.pending }} pending</span> }
+              </td>
+              @for (c of r.cells; track c.level.LevelId) {
+              <td [class.wf-cov-empty]="!c.users.length">
+                @for (o of c.users; track o.UserId) {
+                <span class="wf-cov-user">
+                  <i class="fa fa-user-circle-o"></i> {{ o.FullName || o.Username }}
+                  @if (o.Source === 'Role') { <span class="badge bg-light text-muted border ms-1">role</span> }
+                  @else { <button class="wf-chip-x" title="Remove from this level" (click)="removeUser(o)" [disabled]="saving">&times;</button> }
+                </span>
+                } @empty {
+                <div class="text-danger small mb-1">
+                  <i class="fa fa-exclamation-circle me-1"></i>No user
+                  @if (c.pending) { – <strong>{{ c.pending }} waiting</strong> }
+                </div>
+                @if (districtCandidates(c.level, r.d).length) {
+                <div class="d-flex gap-1">
+                  <select class="form-select form-select-sm soft-input" [(ngModel)]="cellAdd[cellKey(c.level, r.d)]" [disabled]="saving">
+                    <option [ngValue]="null">+ {{ r.d.DistrictName }} user…</option>
+                    @for (u of districtCandidates(c.level, r.d); track u.userId) {
+                    <option [ngValue]="u.userId">{{ u.label }}</option>
+                    }
+                  </select>
+                  <button class="btn btn-sm btn-filter-primary px-2" (click)="addUserToCell(c.level, r.d)" [disabled]="saving || !cellAdd[cellKey(c.level, r.d)]">Add</button>
+                </div>
+                } @else {
+                <div class="small text-muted">No login of this district yet – create one in User Master with District = {{ r.d.DistrictName }}.</div>
+                }
+                }
+              </td>
+              }
+            </tr>
+            } @empty {
+            <tr><td [attr.colspan]="districtLevels.length + 1" class="text-center text-success py-3"><i class="fa fa-check-circle me-1"></i>Every district has a user at every level.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    }
 
     <!-- ================= Paused levels ================= -->
     @if (inactiveLevels.length) {
@@ -270,9 +591,16 @@
 
     <!-- ================= Help ================= -->
     <div class="wf-help small text-muted mt-3">
-      <div><strong>How it works:</strong> the first level assigns labels, every level in between reviews, and the last level gives the final approval, then Digital Sign → Generate Permit → Issued. Move a level up or down and its work changes automatically.</div>
+      @if (isAP) {
+      <div><strong>How it works:</strong> a new authorised person goes to level 1; each level Verifies (→ next level) or Returns (one level back; level 1 returns it to the supplier). The last level's Verify makes the person Active; only the last level can Reject. Workflow OFF = one-step verify on the Verify Auth Persons page.</div>
+      } @else {
+      <div><strong>How it works:</strong> every level presses <strong>Accept</strong> one by one (Section also assigns the labels). The <strong>last level</strong> does Final Accept / Query / Reject + Digital Sign + Permit.
+        If it does not, it presses <strong>Revert</strong> and the level just below gets the same power for that application: Commissioner → Additional Commissioner → DEO → ADO. ADO is the last one – it has to finish. Section and Distilleries Office never get the final work.
+        The switch <strong>Final Accept / Query / Reject + Digital Sign + Permit</strong> (OFF by default) gives a level this power for every application, without Revert.</div>
+      }
       <div>A user can belong to <strong>one</strong> level only – adding them to a level removes them from their old one. A level that has history cannot be deleted; pause it instead.</div>
     </div>
+    }
     }
     }
   </div>

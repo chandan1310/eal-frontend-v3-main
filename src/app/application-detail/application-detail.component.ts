@@ -1,3 +1,4 @@
+import { AttachPickerComponent } from '../shared/query-attachments.component';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { OfficeService } from '../services/office.service';
@@ -17,7 +18,7 @@ import { FileViewerService } from '../shared/file-viewer.service';
 @Component({
   selector: 'app-application-detail',
   standalone: true,
-  imports: [SidebarComponent, CommonModule, FormsModule, PoChallanDetailComponent, AuthPersonDetailComponent],
+  imports: [SidebarComponent, CommonModule, FormsModule, PoChallanDetailComponent, AuthPersonDetailComponent, AttachPickerComponent],
   templateUrl: './application-detail.component.html',
   styleUrl: './application-detail.component.css'
 })
@@ -60,6 +61,31 @@ export class ApplicationDetailComponent implements OnInit {
     if (!v) return '';
     if (/^https?:\/\//i.test(v)) return v;
     return `${environment.fileBaseUrl || ''}${v.startsWith('/') ? v : '/' + v}`;
+  }
+
+  // ------------------------------------------------------------------ reply to the office's query
+  replyText = '';
+  replyFiles: File[] = [];
+  replyBusy = false;
+
+  sendReply(): void {
+    const text = this.replyText.trim();
+    if ((!text && !this.replyFiles.length) || this.replyBusy) return;
+    this.replyBusy = true;
+    this.wf.replySupplierQuery(this.applicaionAppId, text, this.replyFiles).subscribe({
+      next: (res: any) => {
+        this.replyBusy = false;
+        this.replyText = '';
+        this.replyFiles = [];
+        this.toastService.show(res?.message || 'Reply sent.', { class: 'success' });
+        this.loadWorkflowDetail();
+      },
+      error: (err) => {
+        this.replyBusy = false;
+        this.toastService.show(err?.error?.message || 'Could not send the reply.', { class: 'danger' });
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   private loadWorkflowDetail(): void {

@@ -65,6 +65,33 @@
                 @if (!last) { <span class="sd-line" [class.done]="st.State === 'done'"></span> }
               }
             </div>
+            @if (wfDetail?.SupplierQuery) {
+            <div class="sd-query-box mb-3">
+              <div class="fw-bold"><i class="fa fa-question-circle me-1"></i> Query from {{ wfDetail.SupplierQuery.LevelName }}
+                <span class="fw-normal text-muted small">· {{ wfDetail.SupplierQuery.ByName }} · {{ wfDetail.SupplierQuery.Date | date:'dd/MM/yyyy HH:mm' }}</span></div>
+              <div class="mt-1">"{{ wfDetail.SupplierQuery.Remarks }}"</div>
+              <textarea class="form-control mt-2" rows="3" placeholder="Write your reply…" [(ngModel)]="replyText" [disabled]="replyBusy"></textarea>
+              <app-attach-picker [(files)]="replyFiles" [disabled]="replyBusy"></app-attach-picker>
+              <div class="text-end mt-2">
+                <button type="button" class="btn btn-primary btn-sm px-4" [disabled]="replyBusy || (!replyText.trim() && !replyFiles.length)" (click)="sendReply()">
+                  <i class="fa fa-paper-plane me-1"></i> Send reply
+                </button>
+              </div>
+            </div>
+            }
+            @if (wfDetail?.CurrentLevelName || wfDetail?.PlantName) {
+            <div class="sd-now-box mb-3">
+              @if (wfDetail?.PlantName) {
+              <div><i class="fa fa-industry me-1"></i> Bottling Plant: <b>{{ wfDetail.PlantName }}</b></div>
+              }
+              @if (wfDetail?.CurrentLevelName) {
+              <div><i class="fa fa-user-circle me-1"></i> Now with: <b>{{ wfDetail.CurrentLevelName }}</b>
+                @if (wfDetail.CurrentOfficers?.length) { – {{ wfDetail.CurrentOfficers.join(', ') }} }
+                @else { <span class="text-danger">– officer not assigned yet, the department has been informed</span> }
+              </div>
+              }
+            </div>
+            }
             @if (wfDetail?.RejectReason) {
             <div class="alert alert-danger py-2"><i class="fa fa-times-circle me-1"></i> <b>Reason for rejection:</b> {{ wfDetail.RejectReason }}</div>
             }

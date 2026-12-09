@@ -416,3 +416,20 @@ tr.po-blocked { cursor: not-allowed; }
   .wizard-buttons .btn { flex: 1 1 auto; }
   .bu-name { font-size: 14px; }
 }
+
+/* ---------- quick allocation: bottling unit + total EAL quantity ---------- */
+.qa-card { border-left: 0; }
+.qa-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: #475569;
+  background: #f6f8fc; border: 1px solid #e3e8f2; border-radius: 8px; padding: 8px 12px; }
+
+/* ---------- summary: what the supplier gets ---------- */
+.qa-summary { background: #f3fbf6; border: 1px solid #cdeedb; border-radius: 10px; padding: 14px 16px; text-align: left; }
+.qa-sum-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.qa-sum-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5b6b7f; }
+.qa-sum-big { font-size: 28px; font-weight: 800; color: #15803d; line-height: 1.1; }
+.qa-sum-big small { font-size: 14px; font-weight: 700; }
+.qa-sum-mid { font-size: 20px; font-weight: 800; color: #1f2a44; }
+.qa-sum-sub { font-size: 12px; color: #5b6b7f; }
+.qa-sum-cost { text-align: right; }
+.qa-sum-table { font-size: 12px; background: #fff; border-radius: 8px; overflow: hidden; }
+.qa-sum-table th { font-size: 11px; color: #5b6b7f; background: #fafcff; font-weight: 700; }

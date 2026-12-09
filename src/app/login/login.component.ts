@@ -235,6 +235,9 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
     console.log('Decoded Authenticated JWT Token Schema:', decodedToken);
 
     if (isPlatformBrowser(this.platformId)) {
+      // never keep the supplier of an earlier login in this tab (a login without a supplier would show its data)
+      sessionStorage.removeItem('SupplierId');
+      sessionStorage.removeItem('supplierId');
       if (decodedToken?.SupplierId) {
         sessionStorage.setItem('SupplierId', String(decodedToken.SupplierId));
       } else if (responseSupplierId) {

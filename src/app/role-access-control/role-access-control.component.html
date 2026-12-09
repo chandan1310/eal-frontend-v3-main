@@ -426,22 +426,38 @@
                       [(ngModel)]="newUserForm.SupplierRegistrationNo" placeholder="License / Reg No" />
                   </div>
                   <div class="col-md-3">
-                    <label class="form-label small fw-bold text-secondary">District / City</label>
-                    <input type="text" class="form-control rounded-3 shadow-sm" list="dynamicDistricts"
-                      [(ngModel)]="newUserForm.District" placeholder="Select or type" />
+                    <label class="form-label small fw-bold text-secondary">District <span class="text-danger">*</span></label>
+                    <select class="form-select rounded-3 shadow-sm" [(ngModel)]="newUserForm.SupplierDistrictId"
+                      (change)="onSupplierDistrictChange()">
+                      <option [ngValue]="0" disabled>-- Select District --</option>
+                      @for (d of districtList; track d.Id) {
+                      <option [ngValue]="d.Id">{{ d.Name }}</option>
+                      }
+                    </select>
                   </div>
                   <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary">PIN Code</label>
+                    <label class="form-label small fw-bold text-secondary">PIN Code <span class="text-danger">*</span></label>
                     <input type="text" class="form-control rounded-3 shadow-sm" [(ngModel)]="newUserForm.PIN"
                       placeholder="PIN" />
                   </div>
-                  <div class="col-md-8">
-                    <label class="form-label small fw-bold text-secondary">Complete Address</label>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-bold text-secondary">Complete Address <span class="text-danger">*</span></label>
                     <input type="text" class="form-control rounded-3 shadow-sm"
                       [(ngModel)]="newUserForm.CompleteAddress" placeholder="Factory / Office Address" />
                   </div>
-                  <div class="col-md-4">
-                    <label class="form-label small fw-bold text-secondary">Route / Transport</label>
+                  <div class="col-md-2">
+                    <label class="form-label small fw-bold text-secondary">State</label>
+                    <input type="text" class="form-control rounded-3 shadow-sm" [(ngModel)]="newUserForm.State"
+                      placeholder="State" />
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label small fw-bold text-secondary">Mode of Transport</label>
+                    <input type="text" class="form-control rounded-3 shadow-sm" list="transportModes"
+                      [(ngModel)]="newUserForm.ModeOfTransport" placeholder="By Road" />
+                    <datalist id="transportModes"><option value="By Road"></option><option value="By Rail"></option></datalist>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label small fw-bold text-secondary">Route</label>
                     <input type="text" class="form-control rounded-3 shadow-sm" [(ngModel)]="newUserForm.Route"
                       placeholder="Route details" />
                   </div>
@@ -525,7 +541,7 @@
                   </div>
 
                   <div class="col-md-3">
-                    <label class="form-label small fw-bold text-secondary">Mobile No</label>
+                    <label class="form-label small fw-bold text-secondary">Mobile No @if (linkToSupplier && isNewCompany) {<span class="text-danger">*</span>}</label>
                     <input type="text" class="form-control rounded-3 shadow-sm" [(ngModel)]="newUserForm.MobileNo"
                       placeholder="Mobile No" />
                   </div>

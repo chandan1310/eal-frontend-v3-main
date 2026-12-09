@@ -259,10 +259,10 @@
     </div>
 
     <div class="hm-drawer-body">
-      <div class="hm-mini">
+      <!-- <div class="hm-mini">
         <div><small>Last number in stock</small><b>{{ fmt(edit.LastNumberInStock) }}</b></div>
         <div><small>Free spools</small><b>{{ fmt(edit.SpoolsInStock) }}</b></div>
-      </div>
+      </div> -->
 
       <fieldset [disabled]="!canEdit">
         <div class="hm-sec">
@@ -289,7 +289,7 @@
           <div class="hm-calc">Supplier sees: <i>"{{ ruleMsg(edit) }}"</i></div>
         </div>
 
-        <div class="hm-sec">
+        <!-- <div class="hm-sec">
           <h3><i class="fa fa-sort-numeric-asc"></i> Label number series</h3>
           <div class="hm-grid2">
             <label>Next start no.
@@ -300,7 +300,7 @@
             </label>
           </div>
           <div class="hm-calc">Next box: <b>{{ fmt(edit.NextStartNo) }} – {{ fmt(edit.NextStartNo + labelsPerBox(edit) - 1) }}</b></div>
-        </div>
+        </div> -->
 
         <div class="hm-sec">
           <h3><i class="fa fa-cog"></i> Other</h3>

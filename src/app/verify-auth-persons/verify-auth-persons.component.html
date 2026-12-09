@@ -153,7 +153,8 @@
             }
           </div>
           <div class="apv-grid mt-2">
-            <div><small>Person name</small><b>{{ p.PersonName || '-' }}</b></div>
+            <div><small>Father's name</small><b>{{ p.PersonName || '-' }}</b></div>
+            @if (p.AlternateMobile) { <div><small>Alternate mobile</small><b>{{ p.AlternateMobile }}</b></div> }
             <div><small>ID card type</small><b>{{ p.IdCardType || '-' }}</b></div>
             <div class="wide"><small>Address</small><b>{{ p.AuthPersonAddress || '-' }}</b></div>
             @if (p.SubmittedDate) { <div><small>Submitted</small><b>{{ p.SubmittedDate | date:'dd/MM/yyyy HH:mm' }}</b></div> }

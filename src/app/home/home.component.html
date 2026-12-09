@@ -113,7 +113,7 @@
 
   @if (isOfficerView && homeReady) {
     <main class="main-content">
-      <app-officer-home [userName]="userName" [levels]="officerLevels"></app-officer-home>
+      <app-officer-home [userName]="userName" [levels]="officerLevels" [allLevelsCount]="totalWorkflowLevels"></app-officer-home>
     </main>
   }
 
@@ -149,9 +149,52 @@
               <div class="app-count">{{ totalUserIssued }}</div>
             </div>
           </div>
+          <div class="app-mini-card user-card query-tab" [class.has-query]="myQueries.length" (click)="queryModalOpen = true">
+            <i class="fa fa-question-circle app-red"></i>
+            <div>
+              <label>Query from Office</label>
+              <div class="app-count">{{ myQueries.length }}</div>
+              @if (myQueries.length) { <small class="query-tab-hint">Reply needed – click to open</small> }
+            </div>
+          </div>
         </div>
       </section>
     </main>
+
+    <!-- Query list: click a row to open the application and reply -->
+    @if (queryModalOpen) {
+      <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.6); z-index: 1050;" (click)="queryModalOpen = false">
+        <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+          <div class="modal-content border-0 shadow-lg rounded-3 overflow-hidden">
+            <div class="modal-header text-white py-3 px-4" style="background-color: #b91c1c;">
+              <h5 class="modal-title fw-bold"><i class="fa fa-question-circle me-2"></i> Query from Office ({{ myQueries.length }})</h5>
+              <button type="button" class="btn-close btn-close-white" aria-label="Close" (click)="queryModalOpen = false"></button>
+            </div>
+            <div class="modal-body p-3" style="max-height: 60vh; overflow-y: auto;">
+              @for (q of myQueries; track q.AppId) {
+                <div class="query-row" (click)="openQuery(q.AppId)" title="Open and reply">
+                  <div class="query-row-main">
+                    <div><strong>{{ q.AppNo }}</strong>
+                      @if (q.QueryDate) { <small class="ms-2 text-muted">{{ q.QueryDate | date:'dd/MM/yyyy HH:mm' }}</small> }
+                    </div>
+                    <div class="query-row-text">{{ q.Text }}</div>
+                    @if (q.Note) { <div class="query-row-note">"{{ q.Note }}"</div> }
+                  </div>
+                  <span class="btn btn-sm btn-danger fw-semibold"><i class="fa fa-reply me-1"></i> Reply</span>
+                </div>
+              } @empty {
+                <div class="text-center py-5 text-muted">
+                  <i class="fa fa-check-circle fa-2x text-success mb-2 d-block"></i> No query. Nothing to reply.
+                </div>
+              }
+            </div>
+            <div class="modal-footer bg-light py-2 px-4">
+              <button type="button" class="btn btn-secondary btn-sm px-4" (click)="queryModalOpen = false">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
 
     <!-- Centered Bootstrap Modal Overlay -->
     @if (isModalOpen) {

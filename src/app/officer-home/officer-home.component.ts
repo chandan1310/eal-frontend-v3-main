@@ -123,6 +123,8 @@ interface LevelBlock { level: WorkflowLevelInfo; tiles: Tile[]; }
 export class OfficerHomeComponent implements OnInit {
   @Input() userName: string | null = '';
   @Input() levels: WorkflowLevelInfo[] = [];
+  /** All active levels of the workflow (not only mine). */
+  @Input() allLevelsCount = 0;
 
   blocks: LevelBlock[] = [];
   fy = '';
@@ -206,20 +208,27 @@ export class OfficerHomeComponent implements OnInit {
 
   private tabs(l: WorkflowLevelInfo): WorkflowTab[] {
     if (Array.isArray(l.Tabs) && l.Tabs.length) return l.Tabs;
-    return l.IsFinal ? ['Pending', 'PermitDsc', 'Issued', 'Completed', 'Rejected', 'Queried'] : ['Pending', 'Approved'];
+    return l.IsFinal ? ['Others', 'Pending', 'FinalApproved', 'PermitDsc', 'Issued', 'Completed', 'Rejected', 'Queried'] : ['Others', 'Pending', 'Queried'];
+  }
+
+  /** The level just before the last one (Additional Commissioner) approves; lower levels only forward. */
+  private approves(l: WorkflowLevelInfo): boolean {
+    const n = (this.allLevelsCount || 0);
+    return n > 1 && Number(l.Position) === n - 1;
   }
 
   private isFirst(l: WorkflowLevelInfo): boolean { return l.Responsibility === 'FIRST' || !!l.IsFirst; }
 
   private tilesFor(l: WorkflowLevelInfo): Tile[] {
     const t = this.tabs(l);
-    const approvedTab: WorkflowTab = t.includes('Approved') ? 'Approved' : 'PermitDsc';
+    // second tile: final levels → Sign & Generate Permit; Distilleries Office → Permit Issued (to receive); others → Pending at Other Levels
+    const approvedTab: WorkflowTab = t.includes('FinalApproved') ? 'FinalApproved' : t.includes('Issued') ? 'Issued' : 'Others';
     // First level: "Query" = applications that came back to me with a query (they sit in Pending).
     // Other levels: "Query" = applications I sent back (Queried tab).
     const queryTab: WorkflowTab = this.isFirst(l) || !t.includes('Queried') ? 'Pending' : 'Queried';
     return [
-      { key: 'pending', label: 'Pending', icon: 'fa-hourglass-half', css: 'oh-pending', count: null, openTab: 'Pending', byType: [] },
-      { key: 'approved', label: 'Approved', icon: 'fa-check-circle', css: 'oh-ok', count: null, openTab: approvedTab, byType: [] },
+      { key: 'pending', label: 'Pending with Me', icon: 'fa-hourglass-half', css: 'oh-pending', count: null, openTab: 'Pending', byType: [] },
+      { key: 'approved', label: approvedTab === 'FinalApproved' ? 'Approved – Sign & Permit pending' : approvedTab === 'Issued' ? 'Permit Issued' : 'Pending at Other Levels', icon: 'fa-check-circle', css: 'oh-ok', count: null, openTab: approvedTab, byType: [] },
       { key: 'query', label: 'Query', icon: 'fa-question-circle', css: 'oh-query', count: null, openTab: queryTab, byType: [] }
     ];
   }
@@ -235,8 +244,8 @@ export class OfficerHomeComponent implements OnInit {
 
     forkJoin({
       pending: get('Pending'),
-      approved: get('Approved'),
-      permit: get('PermitDsc'),
+      approved: get('Others'),
+      permit: get('FinalApproved'),
       issued: get('Issued'),
       queried: get('Queried')
     }).subscribe(r => {
@@ -248,7 +257,7 @@ export class OfficerHomeComponent implements OnInit {
         x.byType = this.split(mine);
       };
       set('pending', r.pending);
-      set('approved', t.includes('Approved') ? r.approved : [...r.permit, ...r.issued]);
+      set('approved', t.includes('FinalApproved') ? r.permit : t.includes('Issued') ? r.issued : r.approved);
       set('query', this.isFirst(l) ? r.pending.filter(i => i?.HasQuery) : r.queried);
       this.cdr.detectChanges();
     });

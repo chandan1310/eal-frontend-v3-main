@@ -14,6 +14,7 @@ import { ApplicationDetailComponent } from './application-detail/application-det
 import { StockReportComponent } from './stock-report/stock-report.component';
 import { StockLedgerComponent } from './stock-ledger/stock-ledger.component';
 import { ApplicationfromClComponent } from './applicationfrom-cl/applicationfrom-cl.component';
+// import { ApplicationfromCLFLComponent } from './applicationfrom-clfl/applicationfrom-clfl.component';  // folder not in project
 import { WastageLableComponent } from './wastage-lable/wastage-lable.component';
 import { DestroyLabelComponent } from './destroy-label/destroy-label.component';
 import { ApplicationformDistrictBarComponent } from './applicationform-district-bar/applicationform-district-bar.component';
@@ -24,6 +25,8 @@ import { BarapplicationHistoryComponent } from './barapplication-history/barappl
 import { HBApplicationDetailComponent } from './hb-application-detail/hb-application-detail.component';
 import { ApplicationformDistrictComponent } from './applicationform-district/applicationform-district.component';
 import { CreateAuthPersonComponent } from './create-auth-person/create-auth-person.component';
+import { RootMasterComponent } from './root-master/root-master.component';
+import { RootApprovalComponent } from './root-approval/root-approval.component';
 import { VerifyAuthPersonsComponent } from './verify-auth-persons/verify-auth-persons.component';
 import { HandoverOtpModalComponent } from './handover-otp-modal/handover-otp-modal.component';
 
@@ -139,10 +142,10 @@ export const routes: Routes = [
     data: { role: ['User', 'Bar', 'welcome_distilleries'] }
   },
   {
+    // old "Auth Person Workflow" menu → now the 3rd tab of Approval Workflow
     path: 'auth-person-workflow',
-    loadComponent: () => import('./auth-person-workflow/auth-person-workflow.component').then(m => m.AuthPersonWorkflowComponent),
-    canActivate: [RoleGuard],
-    data: { role: ['Admin'] }
+    redirectTo: 'approval-workflow-management?tab=AP',
+    pathMatch: 'full'
   },
   {
     path: 'hologram-account',
@@ -155,6 +158,12 @@ export const routes: Routes = [
     loadComponent: () => import('./hologram-account-verify/hologram-account-verify.component').then(m => m.HologramAccountVerifyComponent),
     canActivate: [RoleGuard],
     data: { role: ['Admin', 'Officer', 'District', 'Staff'] }
+  },
+  {
+    path: 'label-master',
+    loadComponent: () => import('./label-master/label-master.component').then(m => m.LabelMasterComponent),
+    canActivate: [RoleGuard],
+    data: { role: ['Admin'] }
   },
   {
     path: 'hologram-master',
@@ -192,6 +201,10 @@ export const routes: Routes = [
     canActivate: [RoleGuard],
     data: { role: ['District', 'Bar'] }
   },
+  // Root Master (Database/039): menus come from the sidebar (/RouteMaster/me), the API checks who may act
+  { path: 'root-master', component: RootMasterComponent, canActivate: [RoleGuard] },
+  { path: 'root-approval', component: RootApprovalComponent, canActivate: [RoleGuard] },
+  // CL Hologram Pradaay Form (Database/043): Distilleries Officer verifies after Permit Received – the API checks the plant
   {
     path: 'create-auth-person',
     component: CreateAuthPersonComponent,
@@ -208,6 +221,7 @@ export const routes: Routes = [
   // ================= Direct Forms =================
   { path: 'cl', component: ApplicationfromClComponent },
   { path: 'fl', component: ApplicationformflComponent },
+  // { path: 'flcl', component: ApplicationfromCLFLComponent },  // folder not in project
 
   // ================= Approval Workflow Management (menu via Page_Master / Role_Page; API checks Admin) =================
   {

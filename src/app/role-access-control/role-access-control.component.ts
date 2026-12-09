@@ -20,6 +20,8 @@ export class RoleAccessControlComponent implements OnInit {
   users: any[] = [];
   suppliers: any[] = [];
   districts: string[] = [];
+  /** DistrictMaster (id + name): supplier district is picked from here, so SupplierDistrictId is saved. */
+  districtList: { Id: number; Name: string }[] = [];
   userTypes: string[] = [];
   currentFinancialYear = '';
   userSearch = '';
@@ -54,6 +56,12 @@ export class RoleAccessControlComponent implements OnInit {
     this.loadAllData();
   }
 
+  /** Supplier district picked from DistrictMaster: keep the name in District too. */
+  onSupplierDistrictChange(): void {
+    const d = this.districtList.find(x => x.Id === Number(this.newUserForm.SupplierDistrictId));
+    this.newUserForm.District = d?.Name || '';
+  }
+
   getEmptyUserForm() {
     return {
       Username: '',
@@ -63,7 +71,8 @@ export class RoleAccessControlComponent implements OnInit {
       Email: '',
       MobileNo: '',
       District: '',
-      State: '',
+      State: 'Chhattisgarh',
+      SupplierDistrictId: 0,
       PIN: '',
       CompleteAddress: '',
       ModeOfTransport: '',
@@ -81,6 +90,7 @@ export class RoleAccessControlComponent implements OnInit {
     this.roleService.getLookups().subscribe(res => {
       this.currentFinancialYear = res.CurrentFinancialYear || '';
       this.districts = res.Districts || [];
+      this.districtList = res.DistrictList || [];
       this.userTypes = res.UserTypes || [];
       this.roleForm.FinancialYear = this.currentFinancialYear;
       this.newUserForm.FinancialYear = this.currentFinancialYear;
@@ -302,6 +312,20 @@ export class RoleAccessControlComponent implements OnInit {
       return;
     }
 
+    if (this.linkToSupplier && this.isNewCompany) {
+      const f = this.newUserForm;
+      const missing = [
+        !Number(f.SupplierDistrictId) && 'District',
+        !f.CompleteAddress?.trim() && 'Complete Address',
+        !f.PIN?.trim() && 'PIN Code',
+        !f.MobileNo?.trim() && 'Mobile No'
+      ].filter(Boolean);
+      if (missing.length) {
+        this.toastService.show('Please fill: ' + missing.join(', '), { class: 'danger' });
+        return;
+      }
+    }
+
     if (this.linkToSupplier && !this.isNewCompany && (!this.newUserForm.ExistingSupplierId || Number(this.newUserForm.ExistingSupplierId) === 0)) {
       this.toastService.show('Existing Supplier select karein ya New Supplier par switch karein!', { class: 'danger' });
       return;
@@ -318,6 +342,7 @@ export class RoleAccessControlComponent implements OnInit {
       RoleId: Number(this.newUserForm.RoleId),
       IsSupplier: this.linkToSupplier,
       ExistingSupplierId: (this.linkToSupplier && !this.isNewCompany) ? Number(this.newUserForm.ExistingSupplierId) : null,
+      SupplierDistrictId: Number(this.newUserForm.SupplierDistrictId) || null,
       FinancialYear: this.currentFinancialYear
     };
 

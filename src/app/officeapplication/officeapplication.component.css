@@ -318,3 +318,50 @@
 .wf-chain-step.me small { background: #eef2ff; color: #4f46e5; border-radius: 10px; padding: 1px 7px; font-size: 10px; font-weight: 700; }
 .wf-chain-step.end { color: #64748b; }
 .wf-chain-bar { width: 28px; height: 2px; background: #cbd5e1; margin: 0 8px; flex-shrink: 0; }
+
+.wf-stage-wf { font-weight: 600; opacity: .75; margin-right: 2px; }
+
+/* ---------- revert final work one level down ---------- */
+.rv-info {
+  background: #f3f7ff;
+  border: 1px solid #d9e4fb;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #33415c;
+}
+.rv-row td { background: #f8fafc !important; }
+.rv-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 6px; }
+.rv-box .form-control { max-width: 320px; }
+.rv-title { font-size: 13px; }
+.rv-hint { font-size: 12px; color: #6b7280; }
+
+/* ---------- give final access to lower levels ---------- */
+.gf-box { background: #fff; border: 1px solid #e5e9f2; border-radius: 12px; padding: 12px 16px; }
+.gf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 14px; color: #1f2a44; }
+.gf-head span { font-size: 12.5px; color: #6b7280; }
+.gf-list { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 6px; }
+.gf-item {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;
+  border: 1px solid #d9dee8; border-radius: 10px; padding: 8px 12px; background: #f8fafc; font-size: 13px;
+}
+.gf-item input { width: 16px; height: 16px; accent-color: #16a34a; cursor: pointer; }
+.gf-item.on { border-color: #16a34a; background: #effaf3; }
+.gf-name { font-weight: 600; color: #1f2a44; }
+.gf-state { font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #eef1f6; color: #6b7280; }
+.gf-item.on .gf-state { background: #16a34a; color: #fff; }
+.gf-hint { font-size: 12px; color: #6b7280; }
+
+/* ===== compact final-approval row (inside the chain card) ===== */
+.wf-final-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e2e8f0; }
+.wf-final-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wf-final-label { font-size: 13px; font-weight: 700; color: #1e293b; }
+.wf-final-row .fa-seg button { padding: 4px 14px; font-size: 13px; }
+.wf-final-row .gf-item { padding: 4px 10px; font-size: 13px; margin: 0; }
+.wf-final-tip { font-size: 12px; color: #64748b; }
+
+/* Permit Issued / Permit Received actions: Permit row + Gate Pass row */
+.pr-actions { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pr-row { display: inline-flex; align-items: center; gap: 6px; }
+.pr-label { font-size: 12px; font-weight: 700; color: #334155; text-align: left; white-space: nowrap; }
+.pr-spacer { display: inline-block; width: 34px; }

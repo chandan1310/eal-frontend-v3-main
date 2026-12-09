@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { HoloserviceService } from '../services/holoservice.service';
 import { ApprovalWorkflowService } from '../services/approval-workflow.service';
 import { AuthPersonWorkflowService } from '../services/auth-person-workflow.service';
+import { RootMasterService } from '../services/root-master.service';
 import { CHECK_DEMAND_ROUTE } from '../guards/landing-route';
 
 @Component({
@@ -29,7 +30,8 @@ export class SidebarComponent implements OnInit, OnDestroy {
     private routes: Router,
     private holoservice: HoloserviceService,
     private approvalWorkflowService: ApprovalWorkflowService,
-    private authPersonWorkflow: AuthPersonWorkflowService
+    private authPersonWorkflow: AuthPersonWorkflowService,
+    private rootMaster: RootMasterService
   ) { }
 
   ngOnInit(): void {
@@ -84,6 +86,8 @@ export class SidebarComponent implements OnInit, OnDestroy {
         this.leaveHomeIfNotAllowed();
         this.applyApprovalWorkflowAccess();
         this.applyAuthPersonWorkflowAccess();
+        this.applyRootMasterAccess();
+        this.removeOldHologramForms();
       },
       error: (err) => {
         console.error('Failed to load dynamic menus', err);
@@ -125,16 +129,40 @@ export class SidebarComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Root Master (Database/039): supplier → "Root Master", Additional Commissioner / Admin → "Root Approval". */
+  private applyRootMasterAccess(): void {
+    this.rootMaster.me().subscribe({
+      next: (m) => {
+        if (!m?.Installed) return;
+        const norm = (u: string) => (u || '').trim().replace(/^\/+/, '').toLowerCase();
+        const add = (url: string, name: string, icon: string) => {
+          if (!this.menuList.some((x: any) => norm(x.PageUrl) === url)) this.menuList = [...this.menuList, { PageName: name, PageUrl: url, IconClass: icon }];
+        };
+        if (m.IsSupplier) add('root-master', 'Root Master', 'fa-road');
+        if (m.IsApprover) add('root-approval', 'Root Approval', 'fa-map-signs');
+        sessionStorage.setItem('allowed_routes', JSON.stringify(this.menuList.map((x: any) => x.PageUrl)));
+      },
+      error: () => { /* Root Master not installed */ }
+    });
+  }
+
+  /** The old "Hologram Forms" page was removed (the letter is now in Apply New Application) – never show it. */
+  private removeOldHologramForms(): void {
+    const isOld = (x: any) => (x?.PageUrl || '').trim().replace(/^\/+/, '').toLowerCase() === 'hologram-forms';
+    if (!this.menuList.some(isOld)) return;
+    this.menuList = this.menuList.filter((x: any) => !isOld(x));
+    sessionStorage.setItem('allowed_routes', JSON.stringify(this.menuList.map((x: any) => x.PageUrl)));
+  }
+
   /** Approval-level officers who still reach /home (old bookmark, back button) go to Check Demand Raise. */
   private leaveHomeIfNotAllowed(): void {
     const onHome = this.routes.url.split('?')[0].replace(/^\/+/, '').toLowerCase() === 'home';
     if (onHome && !this.showHome) this.routes.navigate(['/' + CHECK_DEMAND_ROUTE]);
   }
 
-  /** Approval-level officers (role whose only menu is Check Demand Raise) get no Home item. */
+  /** Home menu item: shown for every user. */
   get showHome(): boolean {
-    const norm = (u: any) => String(u || '').trim().replace(/^\/+/, '').toLowerCase();
-    return !(this.menuList.length > 0 && this.menuList.every((m: any) => norm(m.PageUrl) === 'officeapplication'));
+    return true;   // every user (officers too) has Home – officers see their dashboard there
   }
 
   toggleMenu() {
@@ -147,14 +175,12 @@ export class SidebarComponent implements OnInit, OnDestroy {
 
     this.holoservice.logout().subscribe({
       next: () => {
-        sessionStorage.removeItem('auth_token');
-        sessionStorage.removeItem('allowed_routes');
+        sessionStorage.clear();   // token, menus AND SupplierId – nothing of this login may reach the next one
         this.routes.navigateByUrl('login');
       },
       error: (err) => {
         console.error('Logout failed', err);
-        sessionStorage.removeItem('auth_token');
-        sessionStorage.removeItem('allowed_routes');
+        sessionStorage.clear();
         this.routes.navigateByUrl('login');
       },
       complete: () => {

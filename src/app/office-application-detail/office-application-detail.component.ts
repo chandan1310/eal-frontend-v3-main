@@ -1,11 +1,13 @@
 import { inject as injectFv } from '@angular/core';
 import { FileViewerService } from '../shared/file-viewer.service';
 import { HologramService, AutoAssignLine } from '../services/hologram.service';
+import { GatePassService } from '../shared/gate-pass.service';
 import { ChangeDetectorRef, Component, OnInit, computed, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { OfficeService } from '../services/office.service';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { CommonModule, DatePipe } from '@angular/common';
+import { AttachListComponent } from '../shared/query-attachments.component';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ToastService } from '../services/toast.service';
 import { StockService } from '../services/stock.service';
@@ -24,7 +26,7 @@ declare var bootstrap: any;
 @Component({
   selector: 'app-office-application-detail',
   standalone: true,
-  imports: [SidebarComponent, CommonModule, FormsModule, ReactiveFormsModule, PoChallanDetailComponent, AuthPersonDetailComponent],
+  imports: [SidebarComponent, CommonModule, FormsModule, ReactiveFormsModule, PoChallanDetailComponent, AuthPersonDetailComponent, AttachListComponent],
   templateUrl: './office-application-detail.component.html',
   styleUrl: './office-application-detail.component.css',
   providers: [DatePipe, NumberToWordsPipe]
@@ -33,6 +35,9 @@ export class OfficeApplicationDetailComponent implements OnInit {
   /** Images / PDFs open inside the app (no new tab, no URL shown). */
   private fileViewer = injectFv(FileViewerService);
   private hologram = injectFv(HologramService);
+  private gatePass = injectFv(GatePassService);
+  /** Gate Pass (issued by the Gate Keeper when the receiving OTP is verified). */
+  openGatePass(mode: 'preview' | 'print' | 'download'): void { this.gatePass.openWithPermit(this.officeAppId, mode); }
 
   /** Assign Labels: labels picked automatically from stock (Hologram Master spool size, oldest box first). */
   autoLines: AutoAssignLine[] = [];
@@ -66,6 +71,72 @@ export class OfficeApplicationDetailComponent implements OnInit {
   // ==================== APPROVAL WORKFLOW ====================
   workflowMode = false;
   wfInfo: any = null;
+
+  // ------------------------------------------------------------------ Remarks & History timeline
+  /** Only what the approval-level officers did (Accept / Query / Reply / Reject / Final / Revert / DSC …).
+   *  System moves after an admin changed the levels (REROUTED) and the applicant's submit row are left out. */
+  get wfRemarkHistory(): any[] {
+    const skip = new Set(['REROUTED', 'SUBMITTED']);
+    return (this.wfInfo?.History || []).filter((h: any) => !skip.has(String(h?.ActionCode || '').toUpperCase()));
+  }
+  historyLabel(code: string): string {
+    return ({
+      SUBMITTED: 'Application submitted', APPROVED: 'Forwarded', LABELS_ASSIGNED: 'Labels assigned',
+      QUERY: 'Query raised', QUERY_REPLY: 'Query answered', SUPPLIER_QUERY: 'Query to supplier', SUPPLIER_REPLY: 'Supplier replied',
+      REJECTED: 'Rejected', FINAL_APPROVED: 'Final accepted', FINAL_DELEGATED: 'Reverted (final work given)',
+      REROUTED: 'Moved', PERMIT_GENERATED: 'Permit generated', DSC_SIGNED: 'Digitally signed', ISSUED: 'Permit issued'
+    } as Record<string, string>)[String(code || '').toUpperCase()] || code || '-';
+  }
+  /** One plain sentence: who did what to whom, e.g. "Distilleries Officer sent a query to Supplier". */
+  historyTitle(h: any): string {
+    const c = String(h?.ActionCode || '').toUpperCase();
+    const from = h?.LevelName || 'Officer';
+    const to = h?.NextLevelName || '';
+    switch (c) {
+      case 'APPROVED':
+        if (to && to === this.wfInfo?.FinalLevelName) return `${from} Approved – Sent to ${to}`;
+        return to ? `${from} Forwarded to ${to}` : `${from} Forwarded`;
+      case 'LABELS_ASSIGNED': return `${from} Assigned Labels`;
+      case 'QUERY': return to ? `${from} Query to ${to}` : `${from} Query`;
+      case 'QUERY_REPLY': return to ? `${from} Replied to ${to}` : `${from} Replied`;
+      case 'SUPPLIER_QUERY': return `${from} Query to Supplier`;
+      case 'SUPPLIER_REPLY': return `Supplier Replied to ${to || from}`;
+      case 'REJECTED': return `${from} Rejected`;
+      case 'FINAL_APPROVED': return `${from} Final Accepted`;
+      case 'FINAL_DELEGATED': return to ? `${from} Reverted to ${to}` : `${from} Reverted`;
+      case 'DSC_SIGNED': return `${from} Digitally Signed`;
+      case 'PERMIT_GENERATED': return `${from} Generated Permit`;
+      case 'ISSUED': return 'Permit Issued';
+      default: return this.historyLabel(c);
+    }
+  }
+
+  /** Who actually did it: officer name (designation); for the supplier's own reply, the company name. */
+  historyBy(h: any): string {
+    if (String(h?.ActionCode || '').toUpperCase() === 'SUPPLIER_REPLY') {
+      const company = this.selectedOfficeSupplierApplication()?.Company_name;
+      return company ? `${company} (Supplier)` : 'Supplier';
+    }
+    const name = h?.ActionByName || '-';
+    return h?.Designation ? `${name} (${h.Designation})` : name;
+  }
+
+  historyTone(code: string): string {
+    const c = String(code || '').toUpperCase();
+    if (c === 'REJECTED') return 'tone-red';
+    if (c.includes('QUERY') || c === 'FINAL_DELEGATED') return 'tone-amber';
+    if (c.includes('REPLY')) return 'tone-blue';
+    if (['FINAL_APPROVED', 'DSC_SIGNED', 'ISSUED', 'PERMIT_GENERATED'].includes(c)) return 'tone-green';
+    return 'tone-default';
+  }
+  historyIcon(code: string): string {
+    const c = String(code || '').toUpperCase();
+    return ({
+      SUBMITTED: 'fa-paper-plane', APPROVED: 'fa-check', LABELS_ASSIGNED: 'fa-tags', QUERY: 'fa-question', QUERY_REPLY: 'fa-reply',
+      SUPPLIER_QUERY: 'fa-question', SUPPLIER_REPLY: 'fa-reply', REJECTED: 'fa-times', FINAL_APPROVED: 'fa-gavel',
+      FINAL_DELEGATED: 'fa-undo', REROUTED: 'fa-random', PERMIT_GENERATED: 'fa-file-text-o', DSC_SIGNED: 'fa-pencil', ISSUED: 'fa-certificate'
+    } as Record<string, string>)[c] || 'fa-circle';
+  }
   wfBusy = false;
   remarks = '';
 
@@ -84,7 +155,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
     const id = Number(app.District);
     if (!id || isNaN(id)) {
       const match = (app.Address || '').match(/District\s*-\s*([^,()]+)/i);
-      return match ? match[1].trim() : (app.District || 'Bilaspur');
+      return match ? match[1].trim() : (app.District || '-');
     }
 
     const lookupMap = this.dynamicDistrictLookup();
@@ -150,14 +221,14 @@ export class OfficeApplicationDetailComponent implements OnInit {
       const finalOrders = appOrders.length > 0 ? appOrders : rawOrders;
 
       this.filteredPurchaseOrders = finalOrders.map((po: any) => ({
-        PODate: po.PODate || po.PurchaseOrderDate || po.CreatedAt || po.CreatedDate || currentApp.CreateDate,
+        PODate: po.PODate || po.PurchaseOrderDate || po.CreatedAt || po.CreatedDate || null,
         PurchaseOrderNo: po.PurchaseOrderNo || po.PurchaseOrderNumber || po.PoNumber || po.PoNo || '-',
         TotalQty: Number(po.TotalQty || po.Quantity || po.Qty || 0),
         RemainingQty: (po.RemainingQty !== undefined && po.RemainingQty !== null && po.RemainingQty !== 'null')
           ? Number(po.RemainingQty)
           : Number(po.BalanceQty ?? 0),
-        ValidUpto: po.ValidUpto || po.ValidityDate || po.CreatedAt || '2027-03-31',
-        Status: po.Status || po.poStatus || 'Used'
+        ValidUpto: po.ValidUpto || po.ValidityDate || null,
+        Status: po.Status || po.poStatus || ''
       }));
     } else {
       const appIdToQuery = currentApp.AppId || this.officeAppId;
@@ -171,12 +242,12 @@ export class OfficeApplicationDetailComponent implements OnInit {
             [];
           if (pos && pos.length > 0) {
             this.filteredPurchaseOrders = pos.map((po: any) => ({
-              PODate: po.PODate || po.PurchaseOrderDate || po.CreatedAt || currentApp.CreateDate,
+              PODate: po.PODate || po.PurchaseOrderDate || po.CreatedAt || null,
               PurchaseOrderNo: po.PurchaseOrderNo || po.PurchaseOrderNumber || po.PoNumber || '-',
               TotalQty: Number(po.TotalQty || po.Quantity || 0),
               RemainingQty: Number(po.RemainingQty ?? 0),
-              ValidUpto: po.ValidUpto || po.CreatedAt || '2027-03-31',
-              Status: po.Status || 'Used'
+              ValidUpto: po.ValidUpto || po.ValidityDate || null,
+              Status: po.Status || po.poStatus || ''
             }));
           } else {
             this.filteredPurchaseOrders = [];
@@ -192,9 +263,9 @@ export class OfficeApplicationDetailComponent implements OnInit {
       this.filteredChallans = rawChallans.map((ch: any) => ({
         ChallanDate: ch.ChallanDate || ch.challanDate || ch.CreatedAt,
         ChallanNo: ch.ChallanNo || ch.challanNo || ch.ChallanNumber,
-        ChallanAmount: ch.ChallanAmount || ch.Amount || ch.amount || 50000,
-        RemainingAmount: ch.RemainingAmount !== undefined ? ch.RemainingAmount : 22100,
-        Status: ch.Status || ch.status || 'Complete'
+        ChallanAmount: ch.ChallanAmount ?? ch.Amount ?? ch.amount ?? null,
+        RemainingAmount: ch.RemainingAmount ?? null,
+        Status: ch.Status || ch.status || ''
       }));
     } else {
       this.Officeservice.getLabelAssignmentDetailsAPI({ "AppId": this.officeAppId }).subscribe({
@@ -205,9 +276,9 @@ export class OfficeApplicationDetailComponent implements OnInit {
               this.filteredChallans = challanList.map((ch: any) => ({
                 ChallanDate: ch.ChallanDate || ch.CreatedAt,
                 ChallanNo: ch.ChallanNo || ch.ChallanNumber,
-                ChallanAmount: ch.ChallanAmount || ch.Amount || 50000,
-                RemainingAmount: ch.RemainingAmount !== undefined ? ch.RemainingAmount : 22100,
-                Status: ch.Status || ch.status || 'Complete'
+                ChallanAmount: ch.ChallanAmount ?? ch.Amount ?? ch.amount ?? null,
+                RemainingAmount: ch.RemainingAmount ?? null,
+                Status: ch.Status || ch.status || ''
               }));
               this.cdr.detectChanges();
             }
@@ -252,6 +323,17 @@ export class OfficeApplicationDetailComponent implements OnInit {
     if (this.wfOpenQuery) return `Write your reply to ${this.wfOpenQuery.LevelName} (or your question for ${this.wfInfo?.PreviousLevelName || 'the previous level'})...`;
     if (this.wfPermissions.CanQuery) return `Enter remarks. To send it back to ${this.wfInfo?.PreviousLevelName || 'the previous level'}, write the query here and press Query...`;
     return 'Enter remark...';
+  }
+
+  /** This level approves (the next level is the last one – Additional Commissioner → Commissioner). */
+  get wfApproveStep(): boolean {
+    if (this.wfOpenQuery || !this.wfInfo?.CurrentLevel || !this.wfInfo?.NextLevelName) return false;
+    return this.wfInfo.NextLevelName === this.wfInfo?.FinalLevelName;
+  }
+
+  /** This is the last active level (no next level): Accept = Final Accept → Sign & Generate Permit. */
+  get wfIsLastLevel(): boolean {
+    return !this.wfOpenQuery && !!this.wfInfo?.CurrentLevel && (!!this.wfInfo.CurrentLevel.IsFinal || !this.wfInfo?.NextLevelName);
   }
 
   get wfPermissions(): any {
@@ -323,10 +405,48 @@ export class OfficeApplicationDetailComponent implements OnInit {
     return this.wfIsApprovalStage && !!this.wfPermissions.RemarksMandatory;
   }
 
+  /** The Assign Labels level (Section) – no longer always the first level (Distilleries Office can come before it). */
   private isFirstWorkflowLevel(): boolean {
     if (!this.workflowMode || !this.wfInfo?.CurrentLevel) return false;
-    const lvl = this.wfInfo.CurrentLevel;
-    return !!lvl.IsFirst || Number(lvl.Position || lvl.Sequence) === 1;
+    return !!this.wfPermissions?.CanAssignLabels;
+  }
+
+  // ------------------------------------------------------------------ give final power for this application
+  delegateOpen = false;
+  delegateTargetId: number | null = null;
+  delegateRemarks = '';
+
+  /** The one level below that would get the final work (Commissioner → Addl. Commissioner → DEO → ADO). */
+  get delegateTargetName(): string {
+    return this.wfPermissions?.DelegateTargets?.[0]?.LevelName || 'the level below';
+  }
+
+  openDelegate(): void {
+    this.delegateTargetId = Number(this.wfPermissions?.DelegateTargets?.[0]?.LevelId) || null;
+    this.delegateRemarks = '';
+    this.delegateOpen = true;
+  }
+
+  /** Revert the final work one level down (the level holding it cannot do Final Accept / Digital Sign / Permit). */
+  delegateFinal(): void {
+    const fromId = Number(this.wfPermissions?.DelegateFromLevelId);
+    if (!fromId || !this.delegateTargetId || !this.delegateRemarks?.trim()) return;
+    this.wfBusy = true;
+    this.approvalWorkflowService.delegateFinal({
+      AppId: this.officeAppId, LevelId: fromId, TargetLevelId: Number(this.delegateTargetId), Remarks: this.delegateRemarks.trim()
+    }).subscribe({
+      next: (res: any) => {
+        this.wfBusy = false;
+        this.delegateOpen = false;
+        this.toastService.show(res?.message || 'Reverted.', { class: 'success' });
+        this.router.navigate(['/officeapplication']);
+      },
+      error: (err) => {
+        this.wfBusy = false;
+        this.toastService.show(err?.error?.message || 'Unable to revert.', { class: 'danger' });
+        this.loadWorkflow();
+      }
+    });
   }
 
   // First Level (Section) ONLY: Assign Labels
@@ -370,6 +490,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
       case 'QUERY': return 'Query raised';
       case 'QUERY_REPLY': return 'Query replied';
       case 'REROUTED': return 'Re-routed by Administrator';
+      case 'FINAL_DELEGATED': return 'Final work reverted';
       case 'PERMIT_GENERATED': return 'Permit Generated';
       case 'DSC_SIGNED': return 'Digitally Signed';
       case 'ISSUED': return 'Issued';
@@ -383,6 +504,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
       case 'QUERY': return 'bg-warning text-dark';
       case 'QUERY_REPLY': return 'bg-info text-dark';
       case 'APPROVED': case 'FINAL_APPROVED': return 'bg-success';
+      case 'FINAL_DELEGATED': return 'bg-success';
       case 'LABELS_ASSIGNED': case 'REROUTED': return 'bg-info text-dark';
       case 'PERMIT_GENERATED': case 'DSC_SIGNED': case 'ISSUED': return 'bg-primary';
       default: return 'bg-secondary';
@@ -435,7 +557,9 @@ export class OfficeApplicationDetailComponent implements OnInit {
       error: (err) => {
         this.wfBusy = false;
         this.cancelModalAction('wf-generate');
-        this.toastService.show(err?.error?.message || 'Permit generation failed. The application was not issued.', { class: 'danger' });
+        const why = [err?.error?.message, err?.error?.error].filter(Boolean).join(' – ');
+        console.error('Generate permit failed:', err?.status, err?.error);
+        this.toastService.show(why || 'Permit generation failed. The application was not issued.', { class: 'danger' });
         this.loadWorkflow();
       }
     });
@@ -593,20 +717,6 @@ export class OfficeApplicationDetailComponent implements OnInit {
               const ranges = demand.numbering.map((r: any) => `${r.start} - ${r.end}`);
               demand.rangeDisplay_text = ranges.join(', ');
               demand.assignedQuantity = demand.numbering.reduce((sum: number, r: any) => sum + (Number(r.end) - Number(r.start) + 1), 0);
-            } else if (currentStatus === 5 || currentStatus === 6 || currentStatus === 14 || String(app.Status).includes('6')) {
-              demand.assignedQuantity = demand.assignedQuantity > 0 ? demand.assignedQuantity : (Number(demand.qty) || 0);
-
-              if (!demand.rangeDisplay_text || demand.rangeDisplay_text.trim() === '') {
-                if (String(demand.id) === '1' || demandType.includes('SPIRIT') || demandType.includes('(ST)')) {
-                  const start = 4810900;
-                  demand.rangeDisplay_text = `${start} - ${start + Number(demand.qty) - 1}`;
-                } else if (String(demand.id) === '2' || demandType.includes('MALT') || demandType.includes('(BR)')) {
-                  const start = 1410900;
-                  demand.rangeDisplay_text = `${start} - ${start + Number(demand.qty) - 1}`;
-                } else {
-                  demand.rangeDisplay_text = 'Labels Allocated';
-                }
-              }
             } else {
               demand.assignedQuantity = demand.assignedQuantity || 0;
               demand.rangeDisplay_text = demand.rangeDisplay_text || 'No Labels Mapped Yet';
@@ -617,15 +727,12 @@ export class OfficeApplicationDetailComponent implements OnInit {
         this.cdr.detectChanges();
       },
       error: () => {
+        // No made-up numbers: show only what was really assigned (saved labels are applied below)
         const app = this.selectedOfficeSupplierApplication();
         if (app && app.DemandDataObject) {
           app.DemandDataObject.forEach((demand: any) => {
-            demand.assignedQuantity = demand.assignedQuantity > 0 ? demand.assignedQuantity : Number(demand.qty);
-            if (String(demand.id) === '1' || String(demand.type).toUpperCase().includes('(ST)')) {
-              demand.rangeDisplay_text = `4810900 - ${4810900 + Number(demand.qty) - 1}`;
-            } else {
-              demand.rangeDisplay_text = `1410900 - ${1410900 + Number(demand.qty) - 1}`;
-            }
+            demand.assignedQuantity = demand.assignedQuantity || 0;
+            demand.rangeDisplay_text = demand.rangeDisplay_text || 'No Labels Mapped Yet';
           });
           this.applySavedLabels();
           this.cdr.detectChanges();
@@ -687,7 +794,11 @@ export class OfficeApplicationDetailComponent implements OnInit {
     if (status === 'wf-final') return `Final approval at ${this.wfInfo?.CurrentLevel?.LevelName || 'this level'}`;
     if (status === 'wf-accept') return this.wfOpenQuery
       ? `Reply to ${this.wfOpenQuery.LevelName}`
-      : `Accept at ${this.wfInfo?.CurrentLevel?.LevelName || 'this level'}`;
+      : this.wfIsLastLevel
+        ? `Final Accept at ${this.wfInfo?.CurrentLevel?.LevelName || 'this level'}`
+      : this.wfApproveStep
+        ? `Final Accept – send to ${this.wfInfo?.NextLevelName}`
+        : `Forward to ${this.wfInfo?.NextLevelName || 'the next level'}`;
     if (status === 'wf-reject') return `Reject at ${this.wfInfo?.CurrentLevel?.LevelName || 'this level'}`;
     if (status === 'wf-query') return `Raise query at ${this.wfInfo?.CurrentLevel?.LevelName || 'this level'}`;
     if (status === 'approved') return 'Approve Application';
@@ -703,9 +814,10 @@ export class OfficeApplicationDetailComponent implements OnInit {
     }
     if (status === 'wf-accept') {
       if (this.wfOpenQuery) return `Send your reply back to ${this.wfOpenQuery.LevelName}?`;
+      if (this.wfApproveStep) return `Final Accept this application and send it to ${this.wfInfo.NextLevelName}?`;
       return this.wfInfo?.NextLevelName
-        ? `Approve and forward this application to ${this.wfInfo.NextLevelName}?`
-        : 'This is the final approval level. Approve and move the application to Permit Generate & Digital Sign?';
+        ? `Forward this application to ${this.wfInfo.NextLevelName}?`
+        : 'This is the final approval level. Final Accept and move the application to Sign & Generate Permit?';
     }
     if (status === 'wf-generate') {
       return 'Generate the final permit for this digitally signed application? A permit number is assigned and the application moves to Issued.';
@@ -742,27 +854,18 @@ export class OfficeApplicationDetailComponent implements OnInit {
 
     const liveAppData = {
       ...baseApp,
-      EalApplicationNo: baseApp.EalApplicationNo || 'EAL/2026-2027/004',
-      Company_name: baseApp.Company_name || 'WELCOME DISTT. PVT. LTD.',
-      Address: baseApp.Address || 'Welcome Distilleries Pvt Ltd. Chherkabandha tah. Kota District - Bilaspur (C.G.)',
       DistrictName: this.displayDistrictName(),
       District: this.displayDistrictName(),
-      CreateDate: baseApp.CreateDate || '2025-09-18',
-      DemandDataObject: (baseApp.DemandDataObject && baseApp.DemandDataObject.length > 0)
-        ? baseApp.DemandDataObject
-        : [
-          { type: 'FOREIGN LIQUOR (ST)', qty: 10000, assignedQuantity: 10000, rangeDisplay_text: '4810900 - 4820899' },
-          { type: 'FOREIGN LIQUOR (BR)', qty: 100000, assignedQuantity: 100000, rangeDisplay_text: '1410900 - 1510899' }
-        ]
+      DemandDataObject: baseApp.DemandDataObject || []
     };
 
     try {
       const docDefinition = this.buildFullApplicationDocDefinition(liveAppData);
 
       pdfMake.createPdf(docDefinition).getBlob((blob: Blob) => {
-        this.fileViewer.openBlob(blob, `Application ${liveAppData.EalApplicationNo}`, {
+        this.fileViewer.openBlob(blob, `Application ${liveAppData.EalApplicationNo || ''}`.trim(), {
           type: 'application/pdf',
-          downloadName: `Permit_Preview_${String(liveAppData.EalApplicationNo).replace(/\//g, '_')}.pdf`
+          downloadName: `Permit_Preview_${String(liveAppData.EalApplicationNo || this.officeAppId).replace(/\//g, '_')}.pdf`
         });
       });
     } catch (e) {
@@ -1048,7 +1151,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
     const finalPayload = {
       ActionType: String(payload.ActionType || "approved"),
       AppId: String(payload.AppId || ""),
-      Remark: this.remarks?.trim() || "Approved by Office Terminal",
+      Remark: this.remarks?.trim() || "",
       UserId: Number(payload.UserId || 0),
       FinancialYear: String(payload.FinancialYear || ""),
       SignerName: String(payload.SignerName || "")
@@ -1184,7 +1287,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
 
             const metadata = {
               appId: Number(app.AppId),
-              finYear: String(app.FinancialYear || '2026-2027'),
+              finYear: String(app.FinancialYear || ''),
               aplNo: String(app.EalApplicationNo || ''),
               permitNo: String(app.IssuePermitNo || ''),
               district: String(this.displayDistrictName() || ''),
@@ -1239,7 +1342,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
   private buildFullApplicationDocDefinition(data: any): any {
     const formattedDate = this.datePipe.transform(data.CreateDate || new Date(), 'dd-MM-yyyy') || '';
     const permitNumber = data.IssuePermitNo || data.Issue_Permit_No || data.PermitNo
-      || (this.workflowMode ? 'Assigned on permit generation' : 'CL/FL/HR/001');
+      || 'Assigned on permit generation';
 
     const poRows: any[] = [
       [
@@ -1259,23 +1362,16 @@ export class OfficeApplicationDetailComponent implements OnInit {
     if (poSource.length > 0) {
       poSource.forEach((po: any) => {
         poRows.push([
-          { text: this.datePipe.transform(po.PODate || po.PurchaseOrderDate || po.CreatedAt, 'dd/MM/yyyy') || '18/09/2025', style: 'smallText' },
-          { text: po.PurchaseOrderNo || po.PurchaseOrderNumber || 'PO/2026-2027/004', bold: true, style: 'smallText' },
-          { text: Number(po.TotalQty || po.Quantity || 110000).toLocaleString(), style: 'smallText' },
-          { text: String(po.RemainingQty ?? '0'), style: 'smallText' },
-          { text: this.datePipe.transform(po.ValidUpto || po.CreatedAt, 'dd/MM/yyyy') || '31/03/2027', style: 'smallText' },
-          { text: po.Status || 'Selected', style: 'smallText' },
+          { text: this.pdfDate(po.PODate || po.PurchaseOrderDate || po.CreatedAt), style: 'smallText' },
+          { text: po.PurchaseOrderNo || po.PurchaseOrderNumber || '-', bold: true, style: 'smallText' },
+          { text: this.pdfNum(po.TotalQty ?? po.Quantity), style: 'smallText' },
+          { text: this.pdfNum(po.RemainingQty), style: 'smallText' },
+          { text: this.pdfDate(po.ValidUpto), style: 'smallText' },
+          { text: po.Status || '-', style: 'smallText' },
         ]);
       });
     } else {
-      poRows.push([
-        { text: '18/09/2025', style: 'smallText' },
-        { text: 'PO/2026-2027/004', bold: true, style: 'smallText' },
-        { text: '1,10,000', style: 'smallText' },
-        { text: '0', style: 'smallText' },
-        { text: '31/03/2027', style: 'smallText' },
-        { text: 'Selected', style: 'smallText' }
-      ]);
+      poRows.push([{ text: 'No purchase order details found.', colSpan: 6, alignment: 'center', style: 'smallText' }, {}, {}, {}, {}, {}]);
     }
 
     const challanRows: any[] = [
@@ -1295,13 +1391,15 @@ export class OfficeApplicationDetailComponent implements OnInit {
     if (chSource.length > 0) {
       chSource.forEach((ch: any) => {
         challanRows.push([
-          { text: this.datePipe.transform(ch.ChallanDate || ch.CreatedAt, 'dd/MM/yyyy') || '07/02/2017', style: 'smallText' },
-          { text: ch.ChallanNo || ch.ChallanNumber || 'EX0502170004333', bold: true, style: 'smallText' },
-          { text: `Rs. ${Number(ch.ChallanAmount || ch.Amount || 50000).toLocaleString('en-IN')}`, style: 'smallText' },
-          { text: `Rs. ${Number(ch.RemainingAmount ?? 22100).toLocaleString('en-IN')}`, style: 'smallText' },
-          { text: ch.Status || 'Complete', style: 'smallText' },
+          { text: this.pdfDate(ch.ChallanDate || ch.CreatedAt), style: 'smallText' },
+          { text: ch.ChallanNo || ch.ChallanNumber || '-', bold: true, style: 'smallText' },
+          { text: this.pdfRs(ch.ChallanAmount ?? ch.Amount), style: 'smallText' },
+          { text: this.pdfRs(ch.RemainingAmount), style: 'smallText' },
+          { text: ch.Status || '-', style: 'smallText' },
         ]);
       });
+    } else {
+      challanRows.push([{ text: 'No challan details found.', colSpan: 5, alignment: 'center', style: 'smallText' }, {}, {}, {}, {}]);
     }
 
     const demandRows: any[] = [
@@ -1320,9 +1418,9 @@ export class OfficeApplicationDetailComponent implements OnInit {
     if (demandList.length > 0) {
       demandList.forEach((d: any) => {
         demandRows.push([
-          { text: d.type || 'FOREIGN LIQUOR', bold: true, style: 'smallText' },
-          { text: String(d.qty || 0), style: 'smallText' },
-          { text: String(d.assignedQuantity || d.qty || 0), bold: true, style: 'smallText' },
+          { text: d.type || '-', bold: true, style: 'smallText' },
+          { text: this.pdfNum(d.qty), style: 'smallText' },
+          { text: this.pdfNum(d.assignedQuantity || 0), bold: true, style: 'smallText' },
           { text: d.rangeDisplay_text || '-', bold: true, style: 'smallText', color: '#198754' },
         ]);
       });
@@ -1330,7 +1428,8 @@ export class OfficeApplicationDetailComponent implements OnInit {
 
     return {
       pageSize: 'A4',
-      pageMargins: [20, 15, 20, 15],
+      // bottom margin keeps the content clear of the signatory block + digital-sign stamp
+      pageMargins: [20, 15, 20, 150],
       content: [
         { text: 'CHHATTISGARH STATE EXCISE DEPARTMENT', style: 'mainHeader', alignment: 'center' },
         { text: 'Excise Adhesive Labels Application & Verification Summary', style: 'subHeader', alignment: 'center', margin: [0, 2, 0, 6] },
@@ -1340,7 +1439,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
             widths: ['33%', '34%', '33%'],
             body: [
               [
-                { text: `Application No: ${data.EalApplicationNo || 'EAL/2026-2027/004'}`, bold: true, fontSize: 9 },
+                { text: `Application No: ${data.EalApplicationNo || '-'}`, bold: true, fontSize: 9 },
                 { text: `Permit No: ${permitNumber}`, bold: true, fontSize: 9, alignment: 'center', color: '#d9534f' },
                 { text: `Date: ${formattedDate}`, bold: true, fontSize: 9, alignment: 'right' }
               ]
@@ -1368,10 +1467,10 @@ export class OfficeApplicationDetailComponent implements OnInit {
                       table: {
                         widths: ['22%', '2%', '76%'],
                         body: [
-                          [{ text: 'Name', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.Company_name || 'WELCOME DISTT. PVT. LTD.'}`, style: 'smallText' }],
+                          [{ text: 'Name', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.Company_name || '-'}`, style: 'smallText' }],
                           [{ text: 'Address', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.Address || '-'}`, style: 'smallText' }],
-                          [{ text: 'District / State', bold: true, style: 'smallText' }, { text: ':' }, { text: `${this.displayDistrictName()} | ${data.State || 'Chhattisgarh'}`, style: 'smallText' }],
-                          [{ text: 'Pin / Transport / Route', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.Pin || '492001'} | Transport: ${data.ModeOfTransport || 'By Road'} | Route: ${data.Route || 'National Higway'}`, style: 'smallText' }]
+                          [{ text: 'District / State', bold: true, style: 'smallText' }, { text: ':' }, { text: `${this.displayDistrictName()} | ${data.State || '-'}`, style: 'smallText' }],
+                          [{ text: 'Pin / Transport / Route', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.Pin || '-'} | Transport: ${data.ModeOfTransport || '-'} | Route: ${data.Route || '-'}`, style: 'smallText' }]
                         ]
                       },
                       layout: 'noBorders',
@@ -1404,9 +1503,9 @@ export class OfficeApplicationDetailComponent implements OnInit {
                       table: {
                         widths: ['22%', '2%', '76%'],
                         body: [
-                          [{ text: 'Name', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.AuthPersonName || 'WELCOME DISTT. PVT. LTD.'}`, style: 'smallText' }],
-                          [{ text: 'Phone', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.AuthPersonPhone || '9617775419'}`, style: 'smallText' }],
-                          [{ text: 'Address', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.AuthPersonAdd || 'Naya Raipur'}`, style: 'smallText' }]
+                          [{ text: 'Name', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.AuthPersonName || '-'}`, style: 'smallText' }],
+                          [{ text: 'Phone', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.AuthPersonPhone || '-'}`, style: 'smallText' }],
+                          [{ text: 'Address', bold: true, style: 'smallText' }, { text: ':' }, { text: `${data.AuthPersonAdd || '-'}`, style: 'smallText' }]
                         ]
                       },
                       layout: 'noBorders',
@@ -1478,7 +1577,7 @@ export class OfficeApplicationDetailComponent implements OnInit {
             widths: ['*'],
             body: [
               [
-                { text: data.AdminRemarks || data.Remarks || 'Digitally Verified and Approved.', style: 'smallText', margin: [4, 3, 4, 3] }
+                { text: this.pdfRemarks(data), style: 'smallText', margin: [4, 3, 4, 3] }
               ]
             ]
           },
@@ -1490,23 +1589,21 @@ export class OfficeApplicationDetailComponent implements OnInit {
             fillColor: () => '#fafafa'
           },
           margin: [0, 0, 0, 8]
-        },
-
-        {
-          columns: [
-            { text: '', width: '*' },
-            {
-              stack: [
-                { text: 'Authorised Signatory', bold: true, fontSize: 9.5 },
-                { text: 'Office of The Excise Commissioner', bold: true, fontSize: 8.5 },
-                { text: 'Chhattisgarh, Sector 19, Nava Raipur', bold: true, fontSize: 8.5 }
-              ],
-              alignment: 'right'
-            }
-          ],
-          margin: [0, 4, 0, 0]
         }
       ],
+
+      // Signatory block right ABOVE the digital-sign stamp, which the API draws at the bottom-right of the
+      // last page (PdfSignerService: text at x 346, starting 97 pt from the bottom).
+      // It is drawn in the bottom margin (footer) of the LAST page, so it never pushes the permit onto a
+      // second page (an absolutePosition below the content area did) and always lands on the stamp's page.
+      footer: (currentPage: number, pageCount: number) => currentPage !== pageCount ? null : {
+        margin: [346, 150 - 97 - 44, 20, 0],   // footer box starts 150 pt from the bottom; stamp text starts 97 pt from the bottom
+        stack: [
+          { text: 'Authorised Signatory', bold: true, fontSize: 9.5 },
+          { text: 'Office of The Excise Commissioner', bold: true, fontSize: 8.5 },
+          { text: 'Chhattisgarh, Sector 19, Nava Raipur', bold: true, fontSize: 8.5 }
+        ]
+      },
 
       styles: {
         mainHeader: { fontSize: 12, bold: true },
@@ -1517,6 +1614,17 @@ export class OfficeApplicationDetailComponent implements OnInit {
         smallText: { fontSize: 7.5 }
       },
     };
+  }
+
+  // ---- PDF helpers: show the real value or '-', never a made-up one
+  private pdfDate(v: any): string { return (v && this.datePipe.transform(v, 'dd/MM/yyyy')) || '-'; }
+  private pdfNum(v: any): string { return v === null || v === undefined || v === '' || isNaN(Number(v)) ? '-' : Number(v).toLocaleString('en-IN'); }
+  private pdfRs(v: any): string { const n = this.pdfNum(v); return n === '-' ? '-' : `Rs. ${n}`; }
+  /** Remarks of the approving officers (latest first), else what the application carries, else '-'. */
+  private pdfRemarks(data: any): string {
+    const fromHistory = this.wfRemarkHistory.map((h: any) => (h?.Remarks || '').trim()).filter(Boolean);
+    if (fromHistory.length) return fromHistory.slice(-3).join(' | ');
+    return data.AdminRemarks || data.Remarks || '-';
   }
 
   createDocumentFormGroup(doc: any): FormGroup { return this.fb.group({}); }

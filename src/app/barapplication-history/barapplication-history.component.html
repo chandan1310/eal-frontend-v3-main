@@ -136,6 +136,15 @@
                     style="width: 6px; height: 6px; background-color: currentColor;"></span>
                   {{ app.StatusName || 'Pending' }}
                 </span>
+                @if (workflowStage[app.AppId]; as wf) {
+                <div class="small mt-2 fw-semibold" [ngClass]="stageClass(wf.Stage)">
+                  <i class="fa" [ngClass]="wf.Stage === 'ISSUED' ? 'fa-check-circle' : wf.Stage === 'REJECTED' ? 'fa-times-circle' : 'fa-clock-o'"></i>
+                  {{ wf.Text }}
+                </div>
+                @if (wf.Note) {
+                <div class="small text-muted">{{ wf.Stage === 'REJECTED' ? 'Reason: ' : wf.Stage === 'ISSUED' ? 'Permit No: ' : '' }}{{ wf.Note }}</div>
+                }
+                }
                       </div>
                       <div class="text-secondary small mt-1" style="line-height: 1.4; font-size: 0.85rem;">
                         <span class="fw-semibold text-dark">Remark:</span>

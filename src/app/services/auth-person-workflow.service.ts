@@ -15,7 +15,7 @@ export interface ApvMy {
 
 export interface ApvPerson {
   AuthPersonId: number; SupplierId: number; SupplierName: string;
-  AuthPersonName?: string; AuthPersonMobile?: string; AuthPersonAddress?: string; PersonName?: string; Designation?: string;
+  AuthPersonName?: string; AuthPersonMobile?: string; AlternateMobile?: string; AuthPersonAddress?: string; PersonName?: string; Designation?: string;
   IdCardType?: string; IdCardPath?: string; PhotoPath?: string; AuthLetterPath?: string;
   VerificationStatus: number; IsActive: boolean; CurrentLevelId?: number | null; CurrentLevelName?: string;
   VerifyRemark?: string; SubmittedDate?: string; LastAction?: string; LastActionBy?: string; LastActionDate?: string; LastActionLevel?: string;

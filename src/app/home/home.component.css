@@ -406,3 +406,18 @@
 @media (max-width: 575.98px) {
   .mini-cards-layout { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 }
+
+/* ---- Supplier: Query from Office card + list ---- */
+.app-red { background: #fef2f2; color: #dc2626; }
+.query-tab { cursor: pointer; }
+.query-tab.has-query { border: 2px solid #ef4444; background: linear-gradient(180deg, #fff 0%, #fef2f2 100%); }
+.query-tab.has-query .app-count { color: #b91c1c; }
+.query-tab.has-query i { animation: queryPulse 1.6s ease-in-out infinite; }
+.query-tab-hint { color: #b91c1c; font-weight: 600; font-size: 12px; }
+@keyframes queryPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .45); } 50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
+.query-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 10px;
+  border: 1px solid #fecaca; border-left: 5px solid #dc2626; border-radius: 10px; background: #fff; cursor: pointer; transition: background .2s; }
+.query-row:hover { background: #fef2f2; }
+.query-row-main { color: #111827; font-size: 0.92rem; }
+.query-row-text { color: #b91c1c; font-weight: 600; font-size: 0.86rem; margin-top: 2px; }
+.query-row-note { color: #374151; font-size: 0.84rem; font-style: italic; }

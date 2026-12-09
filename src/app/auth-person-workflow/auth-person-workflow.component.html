@@ -1,7 +1,16 @@
+@if (embedded) {
+<div class="apw-page apw-embedded"><ng-container *ngTemplateOutlet="apwBody"></ng-container></div>
+} @else {
 <div class="d-flex flex-row apw-page">
   <div class="containerSide"><app-sidebar></app-sidebar></div>
 
   <div class="container-fluid px-4 py-4 flex-grow-1" style="max-width: calc(100% - 15px);">
+    <ng-container *ngTemplateOutlet="apwBody"></ng-container>
+  </div>
+</div>
+}
+
+<ng-template #apwBody>
     <!-- header -->
     <div class="apw-card apw-head">
       <div>
@@ -127,5 +136,4 @@
       Users added here get the <b>Verify Auth Persons</b> menu automatically when the workflow is ON (log out / log in once).
     </div>
     }
-  </div>
-</div>
+</ng-template>

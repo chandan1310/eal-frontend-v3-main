@@ -1,5 +1,5 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, Input, OnInit } from '@angular/core';
+import { CommonModule, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { ToastService } from '../services/toast.service';
@@ -9,11 +9,13 @@ import { AuthPersonWorkflowService } from '../services/auth-person-workflow.serv
 @Component({
   selector: 'app-auth-person-workflow',
   standalone: true,
-  imports: [CommonModule, FormsModule, SidebarComponent],
+  imports: [CommonModule, NgTemplateOutlet, FormsModule, SidebarComponent],
   templateUrl: './auth-person-workflow.component.html',
   styleUrl: './auth-person-workflow.component.css'
 })
 export class AuthPersonWorkflowComponent implements OnInit {
+  /** true = shown as a tab inside Approval Workflow (no own sidebar / page frame). */
+  @Input() embedded = false;
   cfg: any = null;
   loading = false;
   saving = false;

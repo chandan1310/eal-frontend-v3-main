@@ -82,3 +82,59 @@
 .hs-dmg .ha-in { width: 170px; max-width: none; }
 .hs-dmg .form-control { flex: 1 1 320px; max-width: 520px; height: 32px; font-size: .8rem; }
 .hs-flag { margin-left: 0; align-self: flex-start; }
+
+/* ---- daily entry ---- */
+.ha-top h5 .ha-st { margin-left: 8px; vertical-align: middle; }
+.hs-missed { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 10px; padding: 10px 12px; font-size: .84rem; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.hs-missed .ix-btn { margin-left: 6px; }
+.hs-missed label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; font-weight: 600; margin: 0; max-width: 560px; }
+.hs-missed .form-control { height: 34px; font-size: .84rem; }
+.ha-in:disabled { background: #f1f5f9; color: #64748b; }
+.ix-table tr.hs-miss td { background: #fafafa; color: #94a3b8; }
+.hs-noreason { color: #b91c1c !important; font-size: .78rem; font-weight: 600; }
+.hs-split { font-size: .8rem; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 5px 10px; align-self: flex-start; }
+.hs-split.bad { color: #9a3412; background: #fff7ed; border-color: #fed7aa; }
+.hs-t { max-width: 1100px; }
+/* saved day: summary instead of filled boxes */
+.hs-done { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: .88rem; }
+.hs-done .fa-check-circle { margin-right: 4px; }
+.hs-done .ix-xs { color: #475569; margin-left: 6px; }
+.hs-done-ret { color: #991b1b; font-size: .84rem; }
+.hs-done-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* step 2 table – CL / FL paper layout */
+.hs-grid { max-width: none; width: 100%; }
+.hs-grid th { font-size: .74rem; line-height: 1.25; border-left: 1px solid #edf0f5; }
+.hs-grid th small { font-weight: 500; color: #64748b; }
+.hs-grid th.ro, .hs-grid td.ro { background: #f8fafc; color: #475569; }
+.hs-grid td { border-left: 1px solid #f1f4f8; }
+.hs-grid td.ro { font-weight: 600; text-align: right; padding-right: 12px; }
+.hs-grid td.out { color: #1f4f8b; font-weight: 700; }
+.hs-grid td.neg, .hs-grid tfoot td.neg { color: #b91c1c !important; background: #fef2f2; }
+.hs-grid .ha-in { max-width: 120px; }
+.hs-grid tfoot td { text-align: right; padding-right: 12px; }
+.hs-grid tfoot td.l { text-align: left; }
+/* daily register – पत्रक order */
+.hr-wrap { overflow-x: auto; }
+.hr-t { min-width: 1150px; }
+.hr-t thead th { font-size: .72rem; line-height: 1.25; vertical-align: middle; white-space: nowrap; }
+.hr-t thead th.g { text-align: center; border-bottom: 1px solid #e5e9f0; }
+.hr-t thead th.sub { font-weight: 600; color: #64748b; }
+.hr-t td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+.hr-t td.plus { color: #15803d; font-weight: 600; }
+.hr-t td.tot { color: #1f4f8b; font-weight: 700; background: #f5f9ff; }
+.hr-t td.out { color: #0f2c59; font-weight: 700; }
+.hr-t td.dmg { color: #b91c1c; font-weight: 600; }
+.hr-t td.hr-rem { font-size: .78rem; color: #475569; max-width: 180px; white-space: normal; }
+.hr-t .hr-off { color: #b91c1c; }
+.hr-t .ha-st { white-space: nowrap; }
+.hr-t th.n, .hr-t td.n { text-align: right !important; }
+.hr-t thead th.g { text-align: center !important; }
+.hr-t th.bl, .hr-t td.bl { border-left: 1px solid #e5e9f0 !important; }
+.hr-t thead th { background: #f4f7fb; color: #334155; }
+.hr-t tfoot td { background: #f8fafc; font-weight: 700; color: #0f2c59; border-top: 2px solid #e3e8f0; }
+.hr-t tbody tr:hover td { background: #fafcff; }
+/* simple register + pagination */
+.hr-t { min-width: 900px; }
+.hr-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.hr-pg { display: flex; gap: 4px; flex-wrap: wrap; }
+.hr-pg .ix-btn { min-width: 34px; }

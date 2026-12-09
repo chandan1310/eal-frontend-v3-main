@@ -27,6 +27,11 @@ export class ApplicationformService {
     });
   }
 
+  /** Open PO shortfalls of the logged-in supplier (labels given without PO cover, taken from the next PO). */
+  getPoShortfall(kind: 'FL' | 'CL'): Observable<Array<{ BottlingUnitId: number | null; EALTypeId: number; Pending: number }>> {
+    return this.http.get<any[]>(`${this.applicationUrl}/Application/po-shortfall`, { headers: this.getHeaders(), params: { kind } });
+  }
+
   saveApplication(payload: any): Observable<any> {
     const token = sessionStorage.getItem('auth_token');
     const headers = new HttpHeaders({
@@ -74,6 +79,12 @@ export class ApplicationformService {
         observe: 'response',
       }
     );
+  }
+  /** District → Commissioner: Hotel/Bar label stock (no purchase order, no challan). */
+  saveDistrictApplication(payload: any): Observable<any> {
+    const token = sessionStorage.getItem('auth_token');
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.http.post<any>(`${this.applicationUrl}/Application/createDistrictApplication`, payload, { headers, observe: 'response' });
   }
   reSubmitApplication(data: FormData): Observable<any> {
     const token = sessionStorage.getItem('auth_token');

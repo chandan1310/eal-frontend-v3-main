@@ -88,6 +88,24 @@
               </div>
             </div>
             }
+            @if (wfInfo?.SupplierQuery) {
+            <div class="wf-query-box mb-3">
+              <div class="wf-query-icon"><i class="fa" [class.fa-hourglass-half]="wfInfo.SupplierQuery.Open" [class.fa-reply]="!wfInfo.SupplierQuery.Open"></i></div>
+              <div class="flex-grow-1">
+                <div class="fw-bold">Query to supplier
+                  <span class="fw-normal text-muted small">· {{ wfInfo.SupplierQuery.ByName }} ({{ wfInfo.SupplierQuery.LevelName }}) · {{ wfInfo.SupplierQuery.Date | date:'dd/MM/yyyy HH:mm' }}</span></div>
+                <div class="mt-1">"{{ wfInfo.SupplierQuery.Remarks }}"</div>
+                @if (wfInfo.SupplierQuery.Open) {
+                <div class="small text-danger mt-1"><i class="fa fa-clock-o me-1"></i>Waiting for the supplier's reply – Accept is enabled after the reply.</div>
+                } @else {
+                <div class="mt-2"><b>Supplier reply</b>
+                  <span class="text-muted small">· {{ wfInfo.SupplierQuery.ReplyBy }} · {{ wfInfo.SupplierQuery.ReplyDate | date:'dd/MM/yyyy HH:mm' }}</span></div>
+                <div>"{{ wfInfo.SupplierQuery.Reply }}"</div>
+                <app-attach-list [files]="wfInfo.SupplierQuery.ReplyFiles"></app-attach-list>
+                }
+              </div>
+            </div>
+            }
             @if (wfIsApprovalStage) {
             <div class="alert alert-light border small d-flex flex-wrap gap-2 gap-md-3 align-items-center py-2">
               <span><strong>Current level:</strong> {{ wfInfo.CurrentLevel.LevelName }}</span>
@@ -294,26 +312,22 @@
             </div>
 
             @if (wfAfterIssue) {
-            <h6 class="text-primary fw-bold mt-3"><i class="fa fa-shield me-2"></i> Handover (Receiving OTP)</h6>
+            <h6 class="text-primary fw-bold mt-3"><i class="fa fa-shield me-2"></i> Handover &amp; Gate Pass</h6>
             <div class="permit-box mb-3">
               <div class="permit-info">
                 @if (wfInfo?.Stage === 'COMPLETED') {
-                  <span class="badge bg-success"><i class="fa fa-shield me-1"></i> OTP verified – Completed</span>
-                  @if (wfPermitDsc.HandoverDate) { <span class="small ms-2">{{ wfPermitDsc.HandoverDate | date:'dd/MM/yyyy HH:mm' }}</span> }
+                  <span class="badge bg-success"><i class="fa fa-shield me-1"></i> Handed over – Gate Pass issued</span>
+                  @if (wfPermitDsc.HandoverDate) { <span class="small ms-2">{{ wfPermitDsc.HandoverDate | date:'dd/MM/yyyy, hh:mm a' }}</span> }
                 } @else {
-                  <span class="badge bg-warning text-dark">Waiting for receiving OTP</span>
+                  <span class="badge bg-warning text-dark">Waiting for handover – the Gate Keeper verifies the receiving OTP</span>
                 }
               </div>
-              @if (wfInfo?.Stage === 'ISSUED' && wfPermitDsc.CanVerifyHandover) {
+              @if (wfInfo?.Stage === 'COMPLETED') {
               <div class="permit-action d-flex flex-wrap gap-2 align-items-center">
-                <button type="button" class="btn btn-outline-success btn-sm" [disabled]="otpBusy" (click)="sendHandoverOtp()">
-                  <i class="fa fa-paper-plane me-1"></i> {{ otpSent ? 'Resend OTP' : 'Send OTP' }}
-                </button>
-                <input type="text" class="form-control form-control-sm" style="max-width:140px" maxlength="6"
-                  placeholder="6-digit OTP" [(ngModel)]="handoverOtp">
-                <button type="button" class="btn btn-success btn-sm" [disabled]="otpBusy || (handoverOtp || '').trim().length !== 6" (click)="verifyHandoverOtp()">
-                  <i class="fa fa-check-circle me-1"></i> Verify &amp; Complete
-                </button>
+                <span class="small fw-bold">Permit + Gate Pass</span>
+                <button type="button" class="btn btn-outline-primary btn-sm" (click)="openGatePass('preview')"><i class="fa fa-eye me-1"></i> Preview</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" (click)="openGatePass('print')"><i class="fa fa-print me-1"></i> Print</button>
+                <button type="button" class="btn btn-success btn-sm" (click)="openGatePass('download')"><i class="fa fa-download me-1"></i> PDF</button>
               </div>
               }
             </div>
@@ -324,18 +338,18 @@
             @if (wfIsApprovalStage) {
             <div class="d-flex flex-wrap gap-2 mt-4 justify-content-center detail-actions">
               @if (wfPermissions.CanFinalApprove) {
+              <button type="button" class="btn btn-primary px-4" [disabled]="wfBusy"
+                (click)="openWorkflowConfirm('wf-accept')">
+                <i class="fa me-1" [class.fa-check]="wfApproveStep" [class.fa-share]="!wfApproveStep"></i> {{ wfApproveStep ? 'Final Accept & send to ' : 'Send to ' }}{{ wfInfo?.NextLevelName || 'next level' }}
+              </button>
               <button type="button" class="btn btn-success px-4" [disabled]="wfBusy"
                 (click)="openWorkflowConfirm('wf-final')">
                 <i class="fa fa-check-circle me-1"></i> Final Accept
               </button>
-              <button type="button" class="btn btn-primary px-4" [disabled]="wfBusy"
-                (click)="openWorkflowConfirm('wf-accept')">
-                <i class="fa fa-share me-1"></i> Send to {{ wfInfo?.NextLevelName || 'next level' }}
-              </button>
               } @else {
               <button type="button" class="btn btn-success px-4" [disabled]="wfBusy || !wfPermissions.CanAccept"
                 (click)="openWorkflowConfirm('wf-accept')">
-                <i class="fa me-1" [class.fa-reply]="wfOpenQuery" [class.fa-check]="!wfOpenQuery"></i> {{ wfOpenQuery ? ('Reply to ' + wfOpenQuery.LevelName) : 'Accept' }}
+                <i class="fa me-1" [class.fa-reply]="wfOpenQuery" [class.fa-check]="!wfOpenQuery && (wfApproveStep || wfIsLastLevel)" [class.fa-share]="!wfOpenQuery && !wfApproveStep && !wfIsLastLevel"></i> {{ wfOpenQuery ? ('Reply to ' + wfOpenQuery.LevelName) : ((wfApproveStep || wfIsLastLevel) ? 'Final Accept' : 'Forward') }}
               </button>
               }
               @if (wfPermissions.CanQuery) {
@@ -352,6 +366,45 @@
               }
             </div>
             }
+            <!-- ================= Revert final work one level down: Commissioner → Addl. Commissioner → DEO → ADO ================= -->
+            @if (workflowMode && wfPermissions.FinalGivenTo && !wfPermissions.CanDelegateFinal) {
+            <div class="text-center small mt-3"><span class="badge bg-light text-dark border"><i class="fa fa-undo me-1"></i>Final work reverted to {{ wfPermissions.FinalGivenTo }}</span></div>
+            }
+            @if (workflowMode && wfPermissions.CanDelegateFinal) {
+            <div class="wf-delegate mt-3">
+              @if (!delegateOpen) {
+              <div class="wf-revert-strip">
+                <span class="wf-revert-icon"><i class="fa fa-undo"></i></span>
+                <div class="wf-revert-text">
+                  <div class="wf-revert-title">Cannot do {{ wfIsPermitStage ? 'Digital Sign + Permit' : 'the final approval' }}?</div>
+                  <div class="wf-revert-sub">Send it one level down – {{ delegateTargetName }} will do it.</div>
+                </div>
+                <button type="button" class="btn wf-revert-btn" [disabled]="wfBusy" (click)="openDelegate()">
+                  <i class="fa fa-undo me-1"></i> Revert to {{ delegateTargetName }}
+                </button>
+              </div>
+              } @else {
+              <div class="wf-delegate-box">
+                <div class="fw-semibold mb-1"><i class="fa fa-undo me-1"></i>Revert to {{ delegateTargetName }}</div>
+                <div class="small text-muted mb-2">
+                  {{ wfIsPermitStage ? (delegateTargetName + ' will do Digital Sign + Generate Permit + handover OTP for this application.')
+                                     : (delegateTargetName + ' will get this application for Final Accept / Query / Reject, then Digital Sign + Permit.') }}
+                  If {{ delegateTargetName }} also cannot do it, it can revert it one level further down.
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-start">
+                  <input type="text" class="form-control form-control-sm" style="max-width:360px" maxlength="300"
+                         placeholder="Reason (required)" [(ngModel)]="delegateRemarks">
+                  <button type="button" class="btn wf-revert-btn btn-sm px-3" [disabled]="wfBusy || !delegateTargetId || !(delegateRemarks || '').trim()"
+                          (click)="delegateFinal()">
+                    @if (wfBusy) { <i class="fa fa-spinner fa-spin me-1"></i> } Revert
+                  </button>
+                  <button type="button" class="btn btn-light btn-sm" [disabled]="wfBusy" (click)="delegateOpen = false">Cancel</button>
+                </div>
+              </div>
+              }
+            </div>
+            }
+
             @if (workflowMode && wfPermissions.Reason && !wfIsPermitStage) {
             <div class="text-center small text-muted mt-2"><i class="fa fa-info-circle me-1"></i>{{ wfPermissions.Reason
               }}</div>
@@ -364,6 +417,29 @@
               </button>
               }
             </div>
+
+            <!-- Remarks & action history: every step, who did it, when, with remark -->
+            @if (wfRemarkHistory.length) {
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-history me-2"></i> Remarks &amp; History</h6>
+            <div class="wf-rt">
+              @for (h of wfRemarkHistory; track $index) {
+              <div class="wf-rt-item" [ngClass]="historyTone(h.ActionCode)">
+                <div class="wf-rt-dot"><i class="fa" [ngClass]="historyIcon(h.ActionCode)"></i></div>
+                <div class="wf-rt-body">
+                  <div class="wf-rt-head">
+                    <span class="wf-rt-action">{{ historyTitle(h) }}</span>
+                    <span class="wf-rt-time"><i class="fa fa-clock-o me-1"></i>{{ h.ActionDate | date:'dd/MM/yyyy, hh:mm a' }}</span>
+                  </div>
+                  <div class="wf-rt-by">
+                    <i class="fa fa-user-o me-1"></i>By: {{ historyBy(h) }}
+                  </div>
+                  @if (h.Remarks) { <div class="wf-rt-remark">{{ h.Remarks }}</div> }
+                  <app-attach-list [files]="h.Files"></app-attach-list>
+                </div>
+              </div>
+              }
+            </div>
+            }
           </div>
         </div>
       </div>

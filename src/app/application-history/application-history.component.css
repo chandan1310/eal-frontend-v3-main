@@ -43,3 +43,53 @@
   transform: translateY(-1px);
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.03) !important;
 }
+/* ---- Office query: supplier must reply (red) ---- */
+.query-alert { border: 1px solid #fecaca; border-left: 5px solid #dc2626; background: #fef2f2; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+.query-alert-head { color: #991b1b; font-weight: 700; margin-bottom: 6px; }
+.query-alert-head i { color: #dc2626; margin-right: 6px; }
+.query-alert-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px dashed #fca5a5; font-size: 0.88rem; color: #111827; }
+.query-alert-note { color: #7f1d1d; font-size: 0.82rem; font-style: italic; }
+.query-card { border: 2px solid #ef4444 !important; border-left: 6px solid #dc2626 !important; box-shadow: 0 6px 18px rgba(220, 38, 38, .15) !important; }
+.query-head { background: #fee2e2 !important; }
+.query-badge { background: #dc2626; color: #fff; font-size: 0.75rem; padding: 5px 9px; border-radius: 12px; animation: qBlink 1.6s ease-in-out infinite; }
+@keyframes qBlink { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
+.query-line { color: #b91c1c !important; }
+.query-note { color: #7f1d1d !important; font-weight: 600; font-style: italic; }
+.btn-query { background: #dc2626; border-color: #dc2626; color: #fff; }
+.btn-query:hover { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+
+/* ===== simple list (Dec 2026) ===== */
+.ah-page { flex: 1; min-width: 0; padding: 22px 26px 40px; }
+.ah-head h4 { margin: 0 0 14px; font-weight: 700; color: #143366; font-size: 1.35rem; }
+.ah-head h4 .fa { margin-right: 6px; }
+
+.ah-filters { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; background: #fff; border: 1px solid #e8edf4; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.ah-f label { display: block; font-size: .7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
+.ah-f .form-select { min-width: 160px; border-radius: 6px; border-color: #dbe3ee; font-size: .85rem; }
+.ah-clear { background: #f1f5f9; color: #334155; border-radius: 6px; font-weight: 600; }
+.ah-count { margin-left: auto; font-size: .82rem; color: #64748b; font-weight: 600; align-self: center; }
+
+.ah-empty { text-align: center; padding: 50px 20px; color: #94a3b8; background: #fff; border-radius: 10px; border: 1px dashed #d6dee9; }
+.ah-empty .fa { font-size: 2.2rem; margin-bottom: 8px; display: block; }
+
+.ah-box { background: #fff; border: 1px solid #e8edf4; border-radius: 10px; overflow: hidden; }
+.ah-table th { text-align: left; background: #143366; color: #fff; font-size: .78rem; font-weight: 600; padding: 10px 12px; border: 0; white-space: nowrap; }
+.ah-table td { font-size: .85rem; color: #1e293b; padding: 10px 12px; vertical-align: middle; border-color: #eef2f6; }
+.ah-table tbody tr:hover td { background: #f8fafc; }
+.ah-table .ah-no { font-weight: 700; color: #143366; white-space: nowrap; }
+.ah-table .ah-rem { font-size: .82rem; }
+.ah-table tr.ah-q td { background: #fef2f2; }
+.ah-badge { display: inline-block; font-size: .74rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; white-space: nowrap; }
+.ah-badge[data-tone="ok"] { background: #dcfce7; color: #166534; }
+.ah-badge[data-tone="info"] { background: #dbeafe; color: #1e40af; }
+.ah-badge[data-tone="bad"] { background: #fee2e2; color: #991b1b; }
+.ah-badge.query { background: #dc2626; color: #fff; }
+.ah-view { background: #143366; color: #fff; border-radius: 6px; font-weight: 600; }
+.ah-view:hover { background: #0f2750; color: #fff; }
+
+.ah-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; font-size: .82rem; color: #64748b; }
+.ah-pg { display: flex; gap: 6px; }
+.ah-pg .btn { min-width: 34px; border-radius: 6px; background: #fff; border: 1px solid #dbe3ee; color: #143366; font-weight: 600; }
+.ah-pg .btn.on { background: #143366; border-color: #143366; color: #fff; }
+.ah-pg .btn:disabled { opacity: .5; }
+.ah-box { overflow-x: auto; }

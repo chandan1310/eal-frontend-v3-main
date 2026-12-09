@@ -71,6 +71,8 @@ export class HomeComponent implements OnInit {
 
   /** Approval-workflow levels the logged-in user works at (Section, ADO, DEO, Commissioner, District ...). */
   officerLevels: WorkflowLevelInfo[] = [];
+  /** Number of active levels in the workflow (the level before the last one approves). */
+  totalWorkflowLevels = 0;
   /** Workflow check finished – avoids flashing the applicant dashboard (all zeros) for an officer. */
   homeReady = false;
 
@@ -152,15 +154,42 @@ export class HomeComponent implements OnInit {
     } else {
       this.loadOfficerLevels(() => {
         this.isSupplier = this.officerLevels.length === 0 && looksLikeApplicant;
-        if (this.isSupplier) this.loadUsers();
+        if (this.isSupplier) { this.loadUsers(); this.loadMyQueries(); }
       });
     }
   }
+
+  /** Supplier: applications with an open query from the office (reply needed). */
+  myQueries: Array<{ AppId: number; AppNo: string; Text: string; Note?: string; QueryDate?: string }> = [];
+  queryModalOpen = false;
+
+  private loadMyQueries(): void {
+    this.approvalWorkflowService.getMyApplicationsStatusWithQueries().subscribe(list => {
+      const open = (list || []).filter(x => x?.Stage === 'QUERY');
+      if (!open.length) { this.myQueries = []; return; }
+      const fallback = () => this.myQueries = open.map(x => ({ AppId: x.AppId, AppNo: '#' + x.AppId, Text: x.Text, Note: x.Note, QueryDate: x.QueryDate || x.UpdatedOn }));
+      fallback();
+      // Application numbers for the list (EAL/2026-2027/002 …)
+      const now = new Date(); const y = now.getMonth() < 3 ? now.getFullYear() - 1 : now.getFullYear();
+      this.applicationFormService.applicationHistoryByYear({ financialYear: `${y}-${y + 1}`, userType: this.userType, pageNumber: 1, pageSize: 500 })
+        .subscribe({
+          next: (apps: any) => {
+            const no: Record<string, string> = {};
+            (apps || []).forEach((a: any) => no[String(a.AppId)] = a.EalApplicationNo);
+            this.myQueries = this.myQueries.map(q => ({ ...q, AppNo: no[String(q.AppId)] || q.AppNo }));
+          },
+          error: () => {}
+        });
+    });
+  }
+
+  openQuery(appId: number): void { this.queryModalOpen = false; this.router.navigate(['/application-detail', appId]); }
 
   /** Approval levels the user works at. */
   private loadOfficerLevels(then?: () => void): void {
     this.approvalWorkflowService.getMyContext(true).subscribe(ctx => {
       this.officerLevels = ctx?.WorkflowEnabled ? (ctx.Levels || []).filter(l => l.IsMine) : [];
+      this.totalWorkflowLevels = ctx?.WorkflowEnabled ? (ctx.Levels || []).length : 0;
       then?.();
       this.homeReady = true;
     });

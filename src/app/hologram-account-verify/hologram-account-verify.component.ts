@@ -1,9 +1,10 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { ToastService } from '../services/toast.service';
-import { HologramAccountService, HaAccount, HaDetail } from '../services/hologram-account.service';
+import { HologramAccountService, HaAccount, HaDetail, HaPatrak } from '../services/hologram-account.service';
 import { HologramAccountSheetComponent } from '../shared/hologram-account-sheet.component';
 
 type Tab = 'Submitted' | 'Verified' | 'Returned';
@@ -19,8 +20,8 @@ type Tab = 'Submitted' | 'Verified' | 'Returned';
     <app-sidebar></app-sidebar>
   </div>
   <div class="ix-main">
-    <h4 class="ix-title"><i class="fa fa-check-square"></i> होलोग्राम लेखा सत्यापन</h4>
-    <div class="ix-sub">बॉटलिंग इकाई के होलोग्राम हिसाब की जाँच। सही हो तो सत्यापित करें, त्रुटि हो तो सुधार हेतु लौटाएँ (इकाई सुधार कर पुनः प्रस्तुत करेगी)।</div>
+    <h4 class="ix-title"><i class="fa fa-check-square"></i> होलोग्राम खपत पत्रक सत्यापन</h4>
+    <div class="ix-sub">बॉटलिंग इकाई की दैनिक प्रविष्टियों की जाँच। सही हो तो सत्यापित करें, त्रुटि हो तो सुधार हेतु लौटाएँ। "माह का पत्रक" से पूरे माह का पत्रक देखें।</div>
 
     <div class="ix-card ix-mt">
       <div class="ix-card-head">
@@ -33,7 +34,7 @@ type Tab = 'Submitted' | 'Verified' | 'Returned';
       </div>
       <div class="ix-card-body">
         <table class="ix-table">
-          <thead><tr><th>#</th><th>सप्लायर · इकाई</th><th>लेबल प्रकार</th><th>अवधि</th><th class="ix-right">कुल होलोग्राम</th>
+          <thead><tr><th>#</th><th>सप्लायर · इकाई</th><th>लेबल प्रकार</th><th>दिनांक</th><th class="ix-right">कुल होलोग्राम</th>
             <th class="ix-right">मदिरा प्रदाय</th><th class="ix-right">विकृत एवं नष्ट</th><th class="ix-right">शेष बचे होलोग्राम</th><th>{{ tab === 'Submitted' ? 'प्रस्तुत' : 'कार्यवाही' }}</th><th></th></tr></thead>
           <tbody>
             @for (a of filtered; track a.AccountId) {
@@ -41,7 +42,8 @@ type Tab = 'Submitted' | 'Verified' | 'Returned';
                 <td>{{ a.AccountId }}</td>
                 <td><b>{{ a.SupplierName }}</b><div class="ix-xs">{{ a.BottlingUnitName || '—' }}</div></td>
                 <td>{{ a.EALTypeName }}</td>
-                <td class="ix-nowrap">{{ a.PeriodFrom | date:'dd/MM/yyyy' }} – {{ a.PeriodTo | date:'dd/MM/yyyy' }}</td>
+                <td class="ix-nowrap">{{ a.PeriodFrom | date:'dd/MM/yyyy' }}@if (a.PeriodTo !== a.PeriodFrom) { – {{ a.PeriodTo | date:'dd/MM/yyyy' }} }
+                  @if (a.IsNoEntry) { <div class="hv-noentry">प्रविष्टि नहीं – कारण: {{ a.Remark }}</div> }</td>
                 <td class="ix-right">{{ a.Total | number }}</td>
                 <td class="ix-right">{{ a.Dispatched | number }}</td>
                 <td class="ix-right" [style.color]="(a.Damaged + a.DamagedUnaffixed) > 0 ? '#b91c1c' : ''">{{ a.Damaged + a.DamagedUnaffixed | number }}</td>
@@ -64,17 +66,28 @@ type Tab = 'Submitted' | 'Verified' | 'Returned';
   <div class="ix-backdrop" (click)="close()"></div>
   <div class="ix-dialog hv-dialog">
     <div class="ix-dialog-head">
-      <h6>{{ view.Account.SupplierName }} · होलोग्राम लेखा #{{ view.Account.AccountId }}</h6>
+      <h6>{{ view.Account.SupplierName }} · होलोग्राम खपत पत्रक #{{ view.Account.AccountId }}</h6>
       <button type="button" class="ix-x" (click)="close()">&times;</button>
     </div>
     <div class="ix-dialog-body">
-      <app-hologram-account-sheet [d]="view"></app-hologram-account-sheet>
+      <app-hologram-account-sheet [p]="monthP || viewP" [cl]="monthCl || viewCl"></app-hologram-account-sheet>
+      @if (monthP?.Days?.length) {
+        <div class="hv-days">
+          @for (d of monthP?.Days || []; track d.Date) {
+            @if (d.Missing || d.IsNoEntry) {
+              <div><b>{{ dmy(d.Date) }}</b> – प्रविष्टि नहीं: {{ d.Missing ? 'कारण नहीं दिया गया' : d.Remark }}</div>
+            }
+          }
+        </div>
+      }
+      @if (view.Account.Remark && !view.Account.IsNoEntry && !monthP) { <div class="hv-days">इकाई की टिप्पणी: {{ view.Account.Remark }}</div> }
       @if (view.CanVerify) {
         <label class="ix-label ix-mt">टिप्पणी @if (mode === 'RETURN') { <span class="text-danger">* क्या सुधार करना है</span> }</label>
         <textarea class="form-control" rows="2" maxlength="500" [(ngModel)]="remark" placeholder="सत्यापन हेतु वैकल्पिक, लौटाने हेतु आवश्यक"></textarea>
       }
     </div>
     <div class="ix-dialog-foot">
+      <button type="button" class="ix-btn ghost" (click)="toggleMonth()">{{ monthP ? 'केवल यह दिन' : 'माह का पत्रक' }}</button>
       <button type="button" class="ix-btn ghost" (click)="print()"><i class="fa fa-print"></i> प्रिंट</button>
       <span style="flex:1"></span>
       @if (view.CanVerify) {
@@ -94,6 +107,8 @@ type Tab = 'Submitted' | 'Verified' | 'Returned';
 .hv-tabs button.on { background: #fff; color: #0f2c59; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .hv-search { width: 260px; height: 34px; font-size: .84rem; }
 .hv-dialog { width: min(1100px, 96vw) !important; }
+.hv-noentry { font-size: .74rem; color: #9a3412; white-space: normal; max-width: 260px; }
+.hv-days { margin-top: 8px; font-size: .8rem; color: #9a3412; }
 `]
 })
 export class HologramAccountVerifyComponent implements OnInit {
@@ -103,6 +118,11 @@ export class HologramAccountVerifyComponent implements OnInit {
   loading = false;
   q = '';
   view: HaDetail | null = null;
+  viewP: HaPatrak | null = null;
+  monthP: HaPatrak | null = null;
+  /** CL entries: Masala + Plain together in the देशी मदिरा layout. */
+  viewCl: HaPatrak[] | null = null;
+  monthCl: HaPatrak[] | null = null;
   remark = '';
   mode: 'VERIFY' | 'RETURN' | null = null;
   busy = false;
@@ -130,12 +150,44 @@ export class HologramAccountVerifyComponent implements OnInit {
   open(a: HaAccount): void {
     this.remark = ''; this.mode = null;
     this.svc.detail(a.AccountId).subscribe({
-      next: d => this.view = d,
+      next: d => {
+        this.view = d; this.viewP = HologramAccountService.patrakFromDetail(d); this.monthP = null; this.viewCl = null; this.monthCl = null;
+        if (HologramAccountService.isCl(a.EALTypeId)) {
+          const day = String(a.PeriodTo).slice(0, 10);
+          this.loadCl(a, String(a.PeriodFrom).slice(0, 10), day, l => this.viewCl = l);
+        }
+      },
       error: err => this.toast.show(err?.error?.message || 'खुल नहीं सका।', { class: 'danger' })
     });
   }
   close(): void { if (!this.busy) this.view = null; }
-  print(): void { if (this.view) HologramAccountService.print(this.view); }
+  print(): void {
+    const cl = this.monthCl || this.viewCl;
+    if (cl?.length) { HologramAccountService.printCl(cl); return; }
+    const p = this.monthP || this.viewP; if (p) HologramAccountService.printPatrak(p);
+  }
+
+  /** CL: both labels (Plain 3, Masala 4) of the supplier for the dates. */
+  private loadCl(a: HaAccount, from: string, to: string, done: (l: HaPatrak[]) => void): void {
+    forkJoin([3, 4].map(t => this.svc.patrak({ ealTypeId: t, unitId: a.BottlingUnitId ?? null, supplierId: a.SupplierId, from, to }))).subscribe({
+      next: l => done(l),
+      error: err => this.toast.show(err?.error?.message || 'पत्रक लोड नहीं हो सका।', { class: 'danger' })
+    });
+  }
+  dmy(s?: string): string { return HologramAccountService.dmy(s); }
+
+  /** Whole month of this entry (1st – entry date) for the same supplier, unit and label type. */
+  toggleMonth(): void {
+    if (this.monthP) { this.monthP = null; this.monthCl = null; return; }
+    const a = this.view?.Account;
+    if (!a) return;
+    const to = String(a.PeriodTo).slice(0, 10);
+    if (HologramAccountService.isCl(a.EALTypeId)) this.loadCl(a, to.slice(0, 8) + '01', to, l => this.monthCl = l);
+    this.svc.patrak({ ealTypeId: a.EALTypeId, unitId: a.BottlingUnitId ?? null, supplierId: a.SupplierId, from: to.slice(0, 8) + '01', to }).subscribe({
+      next: p => this.monthP = p,
+      error: err => this.toast.show(err?.error?.message || 'पत्रक लोड नहीं हो सका।', { class: 'danger' })
+    });
+  }
 
   act(action: 'VERIFY' | 'RETURN'): void {
     if (!this.view) return;

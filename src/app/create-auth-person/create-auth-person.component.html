@@ -51,43 +51,49 @@
             </div>
 
             <div class="card-body p-4 p-md-4">
-              <form [formGroup]="authForm" (ngSubmit)="onSubmit()">
+              <form [formGroup]="authForm" (ngSubmit)="onSubmit()" class="ap-form">
 
                 <div class="row g-3">
                   <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Authorised Person Name <span
+                    <label class="form-label fw-semibold ap-label">Authorised Person Name <span
                         class="text-danger">*</span></label>
                     <input type="text" formControlName="authPersonName" class="form-control form-control-md"
                       placeholder="Enter name" />
                   </div>
 
                   <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Mobile Number <span
-                        class="text-danger">*</span></label>
-                    <input type="text" formControlName="authPersonMobile" class="form-control form-control-md"
-                      placeholder="Enter 10 digit number" maxlength="10" />
-                  </div>
-                </div>
-
-                <div class="row g-3 mt-1">
-                  <div class="col-md-12 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Address <span
-                        class="text-danger">*</span></label>
-                    <input type="text" formControlName="authPersonAddress" class="form-control form-control-md"
-                      placeholder="Enter full address" />
-                  </div>
-                </div>
-
-                <div class="row g-3 mt-1">
-                  <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Person Name <span
+                    <label class="form-label fw-semibold ap-label">Father's Name <span
                         class="text-danger">*</span></label>
                     <input type="text" formControlName="personName" class="form-control form-control-md"
-                      placeholder="Enter actual person name" />
+                      placeholder="Enter father's name" />
+                  </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                  <div class="col-md-6 text-start">
+                    <label class="form-label fw-semibold ap-label">Mobile Number <span
+                        class="text-danger">*</span></label>
+                    <input type="text" formControlName="authPersonMobile" class="form-control form-control-md"
+                      placeholder="Enter 10 digit number" maxlength="10" inputmode="numeric" />
                   </div>
 
                   <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Designation <span
+                    <label class="form-label fw-semibold ap-label">Alternate Mobile Number <span
+                        class="text-muted fw-normal">(optional)</span></label>
+                    <input type="text" formControlName="alternateMobile" class="form-control form-control-md"
+                      placeholder="Enter 10 digit number" maxlength="10" inputmode="numeric" />
+                    @if (authForm.get('alternateMobile')?.touched && authForm.get('alternateMobile')?.errors?.['pattern']) {
+                    <div class="text-danger small mt-1">Enter a valid 10 digit number.</div>
+                    }
+                    @if (authForm.errors?.['sameMobile']) {
+                    <div class="text-danger small mt-1">Alternate number must be different from the mobile number.</div>
+                    }
+                  </div>
+                </div>
+
+                <div class="row g-3 mt-1">
+                  <div class="col-md-6 text-start">
+                    <label class="form-label fw-semibold ap-label">Designation <span
                         class="text-danger">*</span></label>
                     <select formControlName="designation" class="form-select form-select-md">
                       <option value="" disabled selected hidden>Select Designation</option>
@@ -96,11 +102,9 @@
                       }
                     </select>
                   </div>
-                </div>
 
-                <div class="row g-3 mt-1">
                   <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">ID Card Type <span
+                    <label class="form-label fw-semibold ap-label">ID Card Type <span
                         class="text-danger">*</span></label>
                     <select formControlName="idCardType" class="form-select form-select-md">
                       <option value="" disabled selected hidden>Select ID Card Type</option>
@@ -109,32 +113,73 @@
                       }
                     </select>
                   </div>
+                </div>
 
-                  <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Upload ID Card Document <span
+                <div class="row g-3 mt-1">
+                  <div class="col-md-4 text-start">
+                    <label class="form-label fw-semibold ap-label">Upload ID Card Document <span
                         class="text-danger">*</span></label>
                     <input type="file" #idFileInput (change)="onIdFileChange($event)"
-                      class="form-control form-control-md" accept="image/*, application/pdf" />
-                    <div class="text-muted small mt-1" style="font-size: 11px;">JPG, PNG, PDF (Max 2MB)</div>
+                      class="form-control form-control-md" accept="application/pdf,.pdf" />
+                    <div class="ap-hint">DSC-signed PDF only (Max 10MB) @if (dscInfo.id) { <span class="text-success fw-semibold ms-1"><i class="fa fa-check-circle"></i> {{ dscInfo.id }}</span> }</div>
+                  </div>
+
+                  <div class="col-md-4 text-start">
+                    <label class="form-label fw-semibold ap-label">Person Image <span
+                        class="text-danger">*</span></label>
+                    <input type="file" #fileInput (change)="onFileChange($event)" class="form-control form-control-md"
+                      accept="image/*" />
+                    <div class="ap-hint">JPG, PNG (Max 1MB)</div>
+                  </div>
+
+                  <div class="col-md-4 text-start">
+                    <label class="form-label fw-semibold ap-label">Authorization Letter / Company Document
+                      <span class="text-danger">*</span></label>
+                    <input type="file" #authLetterInput (change)="onAuthLetterChange($event)"
+                      class="form-control form-control-md" accept="application/pdf,.pdf" />
+                    <div class="ap-hint">DSC-signed PDF only (Max 10MB) @if (dscInfo.letter) { <span class="text-success fw-semibold ms-1"><i class="fa fa-check-circle"></i> {{ dscInfo.letter }}</span> }</div>
+                  </div>
+                </div>
+
+                <!-- Address: City / District / PIN, then full address, then declaration -->
+                <div class="row g-3 mt-1">
+                  <div class="col-md-4 text-start">
+                    <label class="form-label fw-semibold ap-label">City / Town <span class="text-danger">*</span></label>
+                    <input type="text" formControlName="city" class="form-control form-control-md" placeholder="Enter city / town" />
+                  </div>
+                  <div class="col-md-4 text-start">
+                    <label class="form-label fw-semibold ap-label">District <span class="text-danger">*</span></label>
+                    <select formControlName="district" class="form-select form-select-md">
+                      <option value="" disabled hidden>Select District</option>
+                      @for (d of districtList; track d) { <option [value]="d">{{ d }}</option> }
+                    </select>
+                  </div>
+                  <div class="col-md-4 text-start">
+                    <label class="form-label fw-semibold ap-label">PIN Code <span class="text-danger">*</span></label>
+                    <input type="text" formControlName="pinCode" class="form-control form-control-md" placeholder="6 digit PIN"
+                      maxlength="6" inputmode="numeric" />
+                    @if (authForm.get('pinCode')?.touched && authForm.get('pinCode')?.invalid) {
+                    <div class="text-danger small mt-1">Enter a valid 6 digit PIN code.</div>
+                    }
                   </div>
                 </div>
 
                 <div class="row g-3 mt-1">
-                  <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Person Image <span
-                        class="text-danger">*</span></label>
-                    <input type="file" #fileInput (change)="onFileChange($event)" class="form-control form-control-md"
-                      accept="image/*" />
-                    <div class="text-muted small mt-1" style="font-size: 11px;">JPG, PNG (Max 1MB)</div>
+                  <div class="col-md-12 text-start">
+                    <label class="form-label fw-semibold ap-label">Address <span class="text-danger">*</span></label>
+                    <textarea formControlName="authPersonAddress" class="form-control form-control-md" rows="3"
+                      placeholder="House no., street, area"></textarea>
                   </div>
+                </div>
 
-                  <div class="col-md-6 text-start">
-                    <label class="form-label fw-semibold text-secondary small">Authorization Letter / Company Document
-                      <span class="text-danger">*</span></label>
-                    <input type="file" #authLetterInput (change)="onAuthLetterChange($event)"
-                      class="form-control form-control-md" accept="image/*, application/pdf" />
-                    <div class="text-muted small mt-1" style="font-size: 11px;">JPG, PNG, PDF (Max 2MB)</div>
-                  </div>
+                <div class="form-check ap-declare mt-3 text-start">
+                  <input class="form-check-input" type="checkbox" id="apDeclare" formControlName="addressDeclaration" />
+                  <label class="form-check-label" for="apDeclare">
+                    I declare that the above details are true and correct. <span class="text-danger">*</span>
+                  </label>
+                  @if (authForm.get('addressDeclaration')?.touched && authForm.get('addressDeclaration')?.invalid) {
+                  <div class="text-danger small">Please accept the declaration.</div>
+                  }
                 </div>
 
                 <div class="row mt-4 pt-3 border-top">
@@ -251,7 +296,7 @@
                         }
                       </td>
                       <td class="fw-semibold text-dark">{{ p.AuthPersonName }}</td>
-                      <td class="text-muted">{{ p.AuthPersonMobile }}</td>
+                      <td class="text-muted">{{ p.AuthPersonMobile }}@if (p.AlternateMobile) { <div class="small">{{ p.AlternateMobile }}</div> }</td>
                       <td><span class="badge bg-primary bg-opacity-10 text-primary px-2 py-1">{{ p.Designation }}</span>
                       </td>
                       <td>
@@ -325,7 +370,7 @@
                         }
                       </td>
                       <td class="text-muted fw-semibold">{{ p.AuthPersonName }}</td>
-                      <td class="text-muted">{{ p.AuthPersonMobile }}</td>
+                      <td class="text-muted">{{ p.AuthPersonMobile }}@if (p.AlternateMobile) { <div class="small">{{ p.AlternateMobile }}</div> }</td>
                       <td class="text-muted">{{ p.Designation }}</td>
                       <td>
                         @if (p.IdCardPath || p.idCardPath) {
@@ -416,10 +461,12 @@
         <input class="form-control" [(ngModel)]="rs.AuthPersonName"></div>
       <div class="col-md-6"><label class="form-label small fw-semibold">Mobile Number</label>
         <input class="form-control" maxlength="10" [(ngModel)]="rs.AuthPersonMobile"></div>
-      <div class="col-12"><label class="form-label small fw-semibold">Address</label>
-        <input class="form-control" [(ngModel)]="rs.AuthPersonAddress"></div>
-      <div class="col-md-6"><label class="form-label small fw-semibold">Person Name</label>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Father's Name</label>
         <input class="form-control" [(ngModel)]="rs.PersonName"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Alternate Mobile Number <span class="text-muted fw-normal">(optional)</span></label>
+        <input class="form-control" maxlength="10" [(ngModel)]="rs.AlternateMobile"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Address</label>
+        <textarea class="form-control" rows="3" [(ngModel)]="rs.AuthPersonAddress"></textarea></div>
       <div class="col-md-6"><label class="form-label small fw-semibold">Designation</label>
         <select class="form-select" [(ngModel)]="rs.Designation">
           @for (d of designationsList; track d) { <option [value]="d">{{ d }}</option> }
@@ -429,11 +476,11 @@
           @for (d of idCardTypesList; track d) { <option [value]="d">{{ d }}</option> }
         </select></div>
       <div class="col-md-6"><label class="form-label small fw-semibold">New ID Card Document <span class="text-muted">(optional)</span></label>
-        <input type="file" class="form-control" accept=".jpg,.jpeg,.png,.pdf" (change)="onRsFile('id', $event)"></div>
+        <input type="file" class="form-control" accept="application/pdf,.pdf" (change)="onRsFile('id', $event)"></div>
       <div class="col-md-6"><label class="form-label small fw-semibold">New Person Image <span class="text-muted">(optional)</span></label>
         <input type="file" class="form-control" accept=".jpg,.jpeg,.png" (change)="onRsFile('photo', $event)"></div>
       <div class="col-md-6"><label class="form-label small fw-semibold">New Authorization Letter <span class="text-muted">(optional)</span></label>
-        <input type="file" class="form-control" accept=".jpg,.jpeg,.png,.pdf" (change)="onRsFile('letter', $event)"></div>
+        <input type="file" class="form-control" accept="application/pdf,.pdf" (change)="onRsFile('letter', $event)"></div>
       <div class="col-12"><label class="form-label small fw-semibold">Note for the officer <span class="text-muted">(optional)</span></label>
         <textarea class="form-control" rows="2" [(ngModel)]="rs.Remarks" placeholder="What did you correct?"></textarea></div>
     </div>

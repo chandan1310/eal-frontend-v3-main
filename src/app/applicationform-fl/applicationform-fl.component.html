@@ -87,7 +87,7 @@
                         <div class="ui-readonly-box-icon">
                           <i class="bi bi-lock-fill"></i>
                           <input type="text" id="Pin" formControlName="pin" class="form-control ui-input-readonly"
-                            placeholder="Loading pin code..." />
+                            placeholder="Not in profile" />
                         </div>
                       </div>
                     </div>
@@ -97,7 +97,7 @@
                         <div class="ui-readonly-box-icon">
                           <i class="bi bi-lock-fill"></i>
                           <input type="text" id="modeTransport" formControlName="modeOfTransport"
-                            class="form-control ui-input-readonly" placeholder="Loading transport mode..." />
+                            class="form-control ui-input-readonly" placeholder="Not in profile" />
                         </div>
                       </div>
                       <div class="col-md-6 text-start position-relative">
@@ -105,7 +105,7 @@
                         <div class="ui-readonly-box-icon">
                           <i class="bi bi-lock-fill"></i>
                           <input type="text" id="route" formControlName="route" class="form-control ui-input-readonly"
-                            placeholder="Loading route..." />
+                            placeholder="Not in profile" />
                         </div>
                       </div>
                     </div>
@@ -200,12 +200,117 @@
         <div class="fade-in-animation">
           <form [formGroup]="step0Form">
 
+            <!-- 0. QUICK ALLOCATION: Bottling Unit → EAL type → Total EAL Quantity → PO + Challan selected automatically -->
+            <div class="card app-wrapper shadow p-4 border-0 qa-card">
+              <h5 class="panel-section-title text-start mb-1"><i class="fa fa-industry"></i> Bottling Unit &amp; Total EAL Quantity</h5>
+              <small class="text-muted d-block text-start mb-3">Choose the bottling unit and enter how many EAL you need – the oldest purchase orders and challans are selected for you. You can change them below.</small>
+              <div class="row g-3 align-items-end text-start">
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold small mb-1">Bottling Unit <span class="text-danger">*</span></label>
+                  <select class="form-select" [(ngModel)]="qaUnitKey" [ngModelOptions]="{standalone: true}" (change)="onQaUnitChange()">
+                    <option value="">Select bottling unit…</option>
+                    @for (u of qaUnits; track u.key) {
+                    <option [value]="u.key">{{ u.name }} ({{ u.remaining | number }} EAL in PO)</option>
+                    }
+                  </select>
+                  @if (!poLoader && !qaUnits.length) { <div class="small text-danger mt-1">No purchase order with balance.</div> }
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label fw-semibold small mb-1">EAL Type <span class="text-danger">*</span></label>
+                  <select class="form-select" [(ngModel)]="qaTypeId" [ngModelOptions]="{standalone: true}" (change)="onQaTypeChange()" [disabled]="!qaUnitKey">
+                    <option [ngValue]="null">Select EAL type…</option>
+                    @for (t of qaTypes; track t.id) {
+                    <option [ngValue]="t.id">{{ t.name }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label fw-semibold small mb-1">Enter Your Total EAL Quantity <span class="text-danger">*</span></label>
+                  <input type="number" class="form-control fw-semibold" [(ngModel)]="qaQty" [ngModelOptions]="{standalone: true}"
+                         [disabled]="!qaUnitKey || qaTypeId === null" (change)="autoAllocate()" (keyup.enter)="autoAllocate()"
+                         [placeholder]="qaTypeId !== null ? ('Max ' + (qaMax | number)) : ''" [step]="qaMultiple" [min]="qaMin">
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="button" class="btn btn-ui-nav-primary" (click)="autoAllocate()" [disabled]="!qaUnitKey || qaTypeId === null || !qaQty">
+                    <i class="fa fa-magic me-1"></i> Select
+                  </button>
+                </div>
+              </div>
+              @if (qaUnitKey && qaTypeId !== null) {
+              <div class="qa-facts mt-3">
+                <span>PO balance: <b>{{ qaPoRemaining | number }}</b></span>
+                <span>Challans allow: <b>{{ qaChallanLabels | number }}</b></span>
+                @if (qaPending > 0) { <span class="text-danger">Earlier shortfall to adjust: <b>{{ qaPending | number }}</b></span> }
+                <span>You can apply up to: <b class="text-success-custom">{{ qaMax | number }}</b></span>
+                @if (qaBelowMinimum && qaMax > 0) { <span class="text-primary">PO below minimum – {{ qaMax | number }} allowed, {{ (qaMax - qaPoRemaining) | number }} from your next PO</span> }
+                <span>Minimum {{ qaMin | number }}@if (qaMultiple > 1) {, in multiples of {{ qaMultiple | number }}}</span>
+              </div>
+              }
+              @if (qaMessage) {
+              <div class="alert py-2 px-3 small mt-3 mb-0 text-start" [ngClass]="qaOk ? 'alert-success' : 'alert-warning'">
+                <i class="fa me-1" [ngClass]="qaOk ? 'fa-check-circle' : 'fa-exclamation-triangle'"></i>{{ qaMessage }}
+              </div>
+              }
+              @if (qaShown && purchaseOrderArray.length > 0) {
+              <div class="qa-summary mt-3">
+                <div class="qa-sum-head">
+                  <div>
+                    <div class="qa-sum-label">You will get</div>
+                    <div class="qa-sum-big">{{ totalEnteredQuantity | number }} <small>EAL</small></div>
+                    <div class="qa-sum-sub">{{ activeSelectedPoEalType }} · <i class="fa fa-industry"></i> {{ selectedUnitName }}</div>
+                  </div>
+                  <div class="qa-sum-cost">
+                    <div class="qa-sum-label">Label cost</div>
+                    <div class="qa-sum-mid">₹ {{ qaCost | number:'1.2-2' }}</div>
+                    <div class="qa-sum-sub">{{ totalEnteredQuantity | number }} × ₹ {{ qaLabelCost }}</div>
+                  </div>
+                </div>
+                <div class="row g-3 mt-1">
+                  <div class="col-md-6">
+                    <table class="table table-sm qa-sum-table mb-0">
+                      <thead><tr><th>Purchase order</th><th class="text-end">Balance</th><th class="text-end">Used now</th><th class="text-end">Left after</th></tr></thead>
+                      <tbody>
+                        @for (b of qaPoBreakdown; track b.no + b.type) {
+                        <tr><td>{{ b.no }}</td><td class="text-end">{{ b.balance | number }}</td><td class="text-end fw-bold text-primary">{{ b.take | number }}</td><td class="text-end">{{ b.left | number }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="col-md-6">
+                    <table class="table table-sm qa-sum-table mb-0">
+                      <thead><tr><th>Challan</th><th class="text-end">Balance</th><th class="text-end">Used now</th><th class="text-end">Left after</th></tr></thead>
+                      <tbody>
+                        @for (b of qaChallanBreakdown; track b.no) {
+                        <tr><td>{{ b.no }}</td><td class="text-end">₹ {{ b.balance | number:'1.0-2' }}</td><td class="text-end fw-bold text-primary">₹ {{ b.take | number:'1.0-2' }}</td><td class="text-end">₹ {{ b.left | number:'1.0-2' }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                @if (selectedPending > 0) {
+                <div class="small mt-2 text-muted"><i class="fa fa-info-circle me-1"></i>First {{ selectedPending | number }} EAL of these POs go to an earlier application that was short on PO.</div>
+                }
+                @if (qaShortNow > 0) {
+                <div class="alert alert-info py-2 px-3 small mt-2 mb-0"><i class="fa fa-info-circle me-1"></i>
+                  PO is short by <b>{{ qaShortNow | number }}</b> EAL – you still get {{ totalEnteredQuantity | number }}; {{ qaShortNow | number }} will be adjusted from your next purchase order.</div>
+                }
+                @if (step2Form?.get('quantities')?.hasError('exceedsAvailable') || qaShortfall) {
+                <div class="alert alert-warning py-2 px-3 small mt-2 mb-0"><i class="fa fa-exclamation-triangle me-1"></i>
+                  The selected purchase orders / challans do not cover {{ totalEnteredQuantity | number }} EAL – select more below or enter less above.</div>
+                }
+              </div>
+              }
+            </div>
+
+            <!-- PO, Challan and totals appear only after Bottling Unit + EAL type + Total EAL Quantity -->
+            @if (qaShown) {
             <!-- 1. PURCHASE ORDERS CARD (EAL-TYPE SCOPED FIFO) -->
-            <div class="card app-wrapper shadow p-4 border-0">
+            <div class="card app-wrapper shadow p-4 border-0 mt-4">
               <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <div class="text-start">
                   <h5 class="panel-section-title m-0">
                     <i class="bi bi-file-earmark-ruled"></i> Purchase Orders (Sorted: Oldest First)
+                    @if (qaOk) { <span class="badge bg-success-subtle text-success border ms-2 small">auto-selected</span> }
                   </h5>
                   <small class="text-muted">Click any Purchase Order Number to view complete PO details.</small>
                 </div>
@@ -364,7 +469,8 @@
             <!-- 2. CHALLAN DETAILS CARD -->
             <div class="card app-wrapper shadow p-4 border-0 mt-4">
               <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                <h5 class="panel-section-title text-start m-0"><i class="bi bi-wallet2"></i> Challan Details</h5>
+                <h5 class="panel-section-title text-start m-0"><i class="bi bi-wallet2"></i> Challan Details
+                  @if (qaOk) { <span class="badge bg-success-subtle text-success border ms-2 small">auto-selected</span> }</h5>
                 <div class="d-flex gap-2 flex-wrap">
                   <input type="text" class="form-control form-control-sm" style="width: 150px;"
                     [(ngModel)]="challanFilters.search" [ngModelOptions]="{standalone: true}"
@@ -476,131 +582,42 @@
               }
             </div>
 
-            <!-- 3. BOTTOM DYNAMIC SUMMARY CARD -->
-            <div class="ui-metrics-card mt-4 p-3 shadow-sm">
-              <div class="row align-items-center text-center">
-                <div class="col-md-4 metric-border">
-                  <div class="metric-desc">SELECTED PO TOTAL EAL QUANTITY:</div>
-                  <div class="metric-val text-dark">{{ totalQuantity | number }}</div>
-                </div>
-                <div class="col-md-4 metric-border">
-                  <div class="metric-desc">SELECTED CHALLAN TOTAL AMOUNT:</div>
-                  <div class="metric-val text-primary-tint">₹ {{ totalChallanAmount | number }}</div>
-                </div>
-                <div class="col-md-4">
-                  <div class="metric-desc">PERMISSIBLE HOLOGRAM VOLUME:</div>
-                  <div class="metric-val text-success-custom">{{ totalHologramLabels | number }}</div>
-                </div>
-              </div>
-            </div>
-            @if (purchaseOrderArray.length > 0) {
-            <div class="bu-box mt-3 mb-4" [class.bu-missing]="selectedUnitId === null">
-              <div class="bu-icon"><i class="fa fa-industry"></i></div>
-              <div>
-                <div class="bu-label">Bottling Unit <span>(from selected purchase order)</span></div>
-                <div class="bu-name">{{ selectedUnitId === null ? 'Not set on this purchase order – contact the Excise office' : selectedUnitName }}</div>
-              </div>
-            </div>
-            }
             @if (step0ShortMessage) {
             <div class="alert alert-warning mt-3 mb-0 text-center">
               <i class="fa fa-exclamation-triangle me-1"></i> {{ step0ShortMessage }}
             </div>
             }
+            }
           </form>
         </div>
         }
 
-        <!-- STEP 2 (continued): ENTER DEMAND -->
-        @if (currentStep2 === 1 && isStep0Valid() && quantities.length > 0) {
+        <!-- STEP 2: Hologram Pradaay letter (in-state plant only) – download, sign with DSC, upload -->
+        @if (currentStep2 === 1 && isStep0Valid() && quantities.length > 0 && qaShown) {
+        <app-hologram-letter [poIds]="letterPoIds" [ealTypeId]="qaTypeId" [qty]="totalEnteredQuantity" [amount]="qaCost"
+          [challans]="letterChallans" [companyName]="letterCompany" [address]="letterAddress"
+          (stateChange)="hologramLetter = $event"></app-hologram-letter>
+        }
+
+        <!-- STEP 2 (continued): declaration only – the quantity is entered at the top (Bottling Unit & Total EAL Quantity) -->
+        @if (currentStep2 === 1 && isStep0Valid() && quantities.length > 0 && qaShown) {
         <div class="fade-in-animation">
           <div class="card app-wrapper shadow p-3 p-md-4 border-0 demand-card">
-            <div class="demand-head">
-              <div class="demand-title"><i class="fa fa-pencil-square-o me-2"></i> Enter Demand</div>
-              <div class="demand-info">
-                <span>You can apply for <strong class="text-success-custom">{{ maxApplicableQuantity | number }}</strong> EAL</span>
-                <span class="badge bg-primary-subtle text-primary border px-3 py-2">
-                  Selected PO Total EAL Quantity: <strong>{{ totalQuantity | number }}</strong>
-                </span>
-              </div>
-            </div>
             @if (step2Form) {
             <form class="form-card" onsubmit="event.preventDefault()" id="secondform" [formGroup]="step2Form">
-              <ng-container>
-                <div class="table-responsive demand-table-wrap">
-                  <table class="table table-bordered align-middle text-center custom-ui-table mb-0">
-                    <thead class="table-light-tint">
-                      <tr>
-                        <th colspan="3" class="table-secondary py-2">
-                          <div class="d-flex justify-content-between align-items-center px-2">
-                            <h5 class="m-0 fs-6 text-dark fw-bold">Enter Your Total EAL Quantity</h5>
-                          </div>
-                        </th>
-                      </tr>
-                      <tr>
-                        <th class="text-start ps-4">Selected EAL Type</th>
-                        <th class="demand-qty-col">Total EAL Quantity</th>
-                        <!-- <th style="width: 150px;">Status</th> -->
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of quantities.controls; track row; let i = $index) {
-                      <tr [formGroup]="asFormGroup(row)">
-                        <td class="p-3 text-start ps-4">
-                          <span class="badge fs-6 px-3 py-2"
-                            [ngClass]="getEALTypeBadgeClass(getEALNameById(row.get('ealType')?.value))">
-                            {{ getEALNameById(row.get('ealType')?.value) }}
-                          </span>
-                          <input type="hidden" formControlName="ealType">
-                        </td>
-
-                        <td class="p-3">
-                          <input type="number" formControlName="quantity"
-                            class="form-control ui-input-box text-center font-semibold mx-auto"
-                            style="max-width: 220px;" (change)="onEalTypeChange(i)" [placeholder]="'e.g. ' + (ruleForType(row.get('ealType')?.value).MinApplyQty | number)"
-                            [ngClass]="{'is-invalid': row.get('quantity')?.touched && row.get('quantity')?.invalid}" />
-
-                          @if (row.get('quantity')?.touched && row.get('quantity')?.invalid) {
-                          <div class="invalid-feedback text-center mt-1">
-                            {{ qtyRuleText(row) }}
-                          </div>
-                          }
-                        </td>
-
-                        <!-- <td class="p-3">
-                          <span class="badge bg-secondary px-3 py-2 border">
-                            <i class="bi bi-lock-fill me-1"></i> Locked
-                          </span>
-                        </td> -->
-                      </tr>
-                      }
-                    </tbody>
-                  </table>
-
-                  @if (step2Form.get('quantities')?.touched &&
-                  step2Form.get('quantities')?.hasError('exceedsAvailable')) {
-                  <div class="text-danger text-center small mt-2 fw-bold">
-                    Entered EAL quantity ({{ totalEnteredQuantity | number }}) cannot exceed available limit ({{
-                    (totalHologramLabels < totalQuantity ? totalHologramLabels : totalQuantity) | number }}). </div>
-                      }
-                  </div>
-                  <br />
-                  <div class="row text-left">
-                    <div class="legal-framework-notice p-3 w-100">
-                      <div class="form-check d-flex align-items-start">
-                        <input class="form-check-input real-checkbox me-3 mt-1" type="checkbox" id="defaultCheck1"
-                          formControlName="checkboxControl" />
-                        <label class="form-check-label legal-notice-text" for="defaultCheck1">
-                          I hereby declare that the information provided above is true and correct to the best of my knowledge and belief. If any information is found to be incorrect or concealed at any point, my application shall be liable for rejection without notice, in accordance with the applicable rules and regulations.
-                        </label>
-                      </div>
-                      @if (step2Form.get('checkboxControl')?.touched &&
-                      step2Form.get('checkboxControl')?.hasError('required')) {
-                      <div class="text-danger small d-block mt-2 ps-4 fw-bold">You must agree to the declaration.</div>
-                      }
-                    </div>
-                  </div>
-              </ng-container>
+              <div class="legal-framework-notice p-3 w-100">
+                <div class="form-check d-flex align-items-start">
+                  <input class="form-check-input real-checkbox me-3 mt-1" type="checkbox" id="defaultCheck1"
+                    formControlName="checkboxControl" />
+                  <label class="form-check-label legal-notice-text" for="defaultCheck1">
+                    I hereby declare that the information provided above is true and correct to the best of my knowledge and belief. If any information is found to be incorrect or concealed at any point, my application shall be liable for rejection without notice, in accordance with the applicable rules and regulations.
+                  </label>
+                </div>
+                @if (step2Form.get('checkboxControl')?.touched &&
+                step2Form.get('checkboxControl')?.hasError('required')) {
+                <div class="text-danger small d-block mt-2 ps-4 fw-bold">You must agree to the declaration.</div>
+                }
+              </div>
             </form>
             }
           </div>
@@ -622,11 +639,12 @@
               </button>
               }
               @if (currentStep2 === steps2.length - 1) {
+              @if (letterBlocking) { <span class="small text-danger me-2"><i class="fa fa-exclamation-circle me-1"></i>Upload the DSC-signed hologram letter</span> }
               <button class="btn btn-ui-nav-outline me-2" (click)="openPreview()" [disabled]="!step2Form?.valid || !isStep0Valid()"
                 title="See the full application before submitting">
                 <i class="fa fa-eye me-1"></i> Preview
               </button>
-              <button class="btn btn-ui-nav-success" (click)="saveApplication()" [disabled]="!step2Form?.valid || !isStep0Valid()">
+              <button class="btn btn-ui-nav-success" (click)="saveApplication()" [disabled]="!step2Form?.valid || !isStep0Valid() || letterBlocking">
                 Submit
               </button>
               }
