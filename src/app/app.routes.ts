@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-<<<<<<< HEAD
 import { LoginComponent } from './features/auth/login/login.component';
 import { StockentryComponent } from './features/stock/stockentry/stockentry.component';
 import { HomeComponent } from './features/home/home/home.component';
@@ -30,38 +29,6 @@ import { RootMasterComponent } from './features/root/root-master/root-master.com
 import { RootApprovalComponent } from './features/root/root-approval/root-approval.component';
 import { VerifyAuthPersonsComponent } from './features/auth-person/verify-auth-persons/verify-auth-persons.component';
 import { HandoverOtpModalComponent } from './features/office/handover-otp-modal/handover-otp-modal.component';
-=======
-import { LoginComponent } from './login/login.component';
-import { StockentryComponent } from './stockentry/stockentry.component';
-import { HomeComponent } from './home/home.component';
-import { ApplicationformflComponent } from './applicationform-fl/applicationform-fl.component';
-import { OfficeapplicationComponent } from './officeapplication/officeapplication.component';
-import { InventorydetailsComponent } from './inventorydetails/inventorydetails.component';
-import { RoleGuard } from './guards/role.guard';
-import { AuthGuard } from './guards/auth.guard';
-import { UserTypeGuard } from './guards/user-type.guard';
-import { ApplicationHistoryComponent } from './application-history/application-history.component';
-import { OfficeApplicationDetailComponent } from './office-application-detail/office-application-detail.component';
-import { ApplicationDetailComponent } from './application-detail/application-detail.component';
-import { StockReportComponent } from './stock-report/stock-report.component';
-import { StockLedgerComponent } from './stock-ledger/stock-ledger.component';
-import { ApplicationfromClComponent } from './applicationfrom-cl/applicationfrom-cl.component';
-// import { ApplicationfromCLFLComponent } from './applicationfrom-clfl/applicationfrom-clfl.component';  // folder not in project
-import { WastageLableComponent } from './wastage-lable/wastage-lable.component';
-import { DestroyLabelComponent } from './destroy-label/destroy-label.component';
-import { ApplicationformDistrictBarComponent } from './applicationform-district-bar/applicationform-district-bar.component';
-import { CreateIndentComponent } from './create-indent/create-indent.component';
-import { IndentRequestComponent } from './indent-request/indent-request.component';
-import { BarapplicationComponent } from './barapplication/barapplication.component';
-import { BarapplicationHistoryComponent } from './barapplication-history/barapplication-history.component';
-import { HBApplicationDetailComponent } from './hb-application-detail/hb-application-detail.component';
-import { ApplicationformDistrictComponent } from './applicationform-district/applicationform-district.component';
-import { CreateAuthPersonComponent } from './create-auth-person/create-auth-person.component';
-import { RootMasterComponent } from './root-master/root-master.component';
-import { RootApprovalComponent } from './root-approval/root-approval.component';
-import { VerifyAuthPersonsComponent } from './verify-auth-persons/verify-auth-persons.component';
-import { HandoverOtpModalComponent } from './handover-otp-modal/handover-otp-modal.component';
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -182,51 +149,31 @@ export const routes: Routes = [
   },
   {
     path: 'hologram-account',
-<<<<<<< HEAD
     loadComponent: () => import('./features/hologram/hologram-account/hologram-account.component').then(m => m.HologramAccountComponent),
-=======
-    loadComponent: () => import('./hologram-account/hologram-account.component').then(m => m.HologramAccountComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard],
     data: { role: ['User', 'Supplier', 'District', 'Bar', 'welcome_distilleries'] }
   },
   {
     path: 'hologram-account-verify',
-<<<<<<< HEAD
     loadComponent: () => import('./features/hologram/hologram-account-verify/hologram-account-verify.component').then(m => m.HologramAccountVerifyComponent),
-=======
-    loadComponent: () => import('./hologram-account-verify/hologram-account-verify.component').then(m => m.HologramAccountVerifyComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard],
     data: { role: ['Admin', 'Officer', 'District', 'Staff'] }
   },
   {
     path: 'label-master',
-<<<<<<< HEAD
     loadComponent: () => import('./features/hologram/label-master/label-master.component').then(m => m.LabelMasterComponent),
-=======
-    loadComponent: () => import('./label-master/label-master.component').then(m => m.LabelMasterComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard],
     data: { role: ['Admin'] }
   },
   {
     path: 'hologram-master',
-<<<<<<< HEAD
     loadComponent: () => import('./features/hologram/hologram-master/hologram-master.component').then(m => m.HologramMasterComponent),
-=======
-    loadComponent: () => import('./hologram-master/hologram-master.component').then(m => m.HologramMasterComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard],
     data: { role: ['Admin'] }
   },
   {
     path: 'wastage-review',
-<<<<<<< HEAD
     loadComponent: () => import('./features/wastage/wastage-review/wastage-review.component').then(m => m.WastageReviewComponent),
-=======
-    loadComponent: () => import('./wastage-review/wastage-review.component').then(m => m.WastageReviewComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard],
     data: { role: ['Admin', 'District'] }
   },
@@ -279,22 +226,14 @@ export const routes: Routes = [
   // ================= Approval Workflow Management (menu via Page_Master / Role_Page; API checks Admin) =================
   {
     path: 'approval-workflow-management',
-<<<<<<< HEAD
     loadComponent: () => import('./features/approval/approval-workflow-management/approval-workflow-management.component').then(m => m.ApprovalWorkflowManagementComponent),
-=======
-    loadComponent: () => import('./approval-workflow-management/approval-workflow-management.component').then(m => m.ApprovalWorkflowManagementComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard],
     data: { role: ['Admin'] }
   },
 
   {
     path: 'role-access-control',
-<<<<<<< HEAD
     loadComponent: () => import('./features/admin/role-access-control/role-access-control.component').then(m => m.RoleAccessControlComponent),
-=======
-    loadComponent: () => import('./role-access-control/role-access-control.component').then(m => m.RoleAccessControlComponent),
->>>>>>> f80c290e575b8d036ac941ab4a1dfd8d3fdeaa6a
     canActivate: [RoleGuard]
   },
 
