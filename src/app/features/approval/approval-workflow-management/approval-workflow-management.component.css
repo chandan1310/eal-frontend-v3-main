@@ -1,0 +1,467 @@
+/* Base look copied from officeapplication.component.css so this screen matches the existing EAL dashboard. */
+/* General Layout */
+.main-dashboard { background-color: #f0f2f5; min-height: 100vh; font-family: 'Inter', sans-serif; }
+.main-content { max-width: 1400px; padding: 2rem; flex: 1 1 auto; min-width: 0; }
+
+/* Section Headers */
+.section-header {
+    font-weight: 700;
+    color: #2b3674;
+    font-size: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+/* Glass & Soft UI Cards */
+.glass-card {
+    background: #ffffff;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+}
+
+/* Modern Tabs */
+.tab-modern-container {
+    display: flex;
+    background: #e9edf7;
+    padding: 6px;
+    border-radius: 14px;
+    gap: 5px;
+    margin-bottom: 20px;
+}
+.tab-modern {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 12px;
+    font-weight: 700;
+    color: #a3aed0;
+    border-radius: 10px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tab-modern.active {
+    background: white;
+    color: #4318ff;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+}
+
+/* --- TABLE & SCROLLBAR SECTION --- */
+
+.table-card { 
+    background: white;
+    border-radius: 16px; 
+    box-shadow: 0 10px 30px rgba(0,0,0,0.05); 
+    border: 1px solid #e2e8f0;
+    overflow: hidden; 
+}
+
+/* Scrollable Container */
+.table-responsive-scroll {
+    max-height: 435px; /* Adjust height as needed */
+    overflow-y: auto;
+    overflow-x: auto;
+}
+
+/* Custom Scrollbar Styling */
+.table-responsive-scroll::-webkit-scrollbar {
+    width: 8px; /* Vertical scrollbar width */
+    height: 8px; /* Horizontal scrollbar height */
+}
+
+.table-responsive-scroll::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+}
+
+.table-responsive-scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e0; /* Scrollbar color */
+    border-radius: 10px;
+    border: 2px solid #f1f1f1; /* Creates padding effect */
+}
+
+.table-responsive-scroll::-webkit-scrollbar-thumb:hover {
+    background: #a0aec0; /* Hover state color */
+}
+
+/* Table Design */
+.table-bordered-custom {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 0;
+}
+
+/* Sticky Header Logic */
+.table-bordered-custom thead th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: #f8fafc;
+    color: #94a3b8;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 16px;
+    text-transform: uppercase;
+    border-bottom: 2px solid #e2e8f0;
+    border-right: 1px solid #e2e8f0;
+}
+
+.table-bordered-custom tbody td {
+    padding: 16px;
+    font-size: 0.85rem;
+    color: #475569;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+    border-right: 1px solid #f1f5f9;
+}
+
+/* Cleanup borders */
+.table-bordered-custom thead th:last-child,
+.table-bordered-custom tbody td:last-child {
+    border-right: none;
+}
+
+.table-bordered-custom tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Highlighting */
+.table-bordered-custom tbody td.fw-bold {
+    color: #1b2559;
+    font-weight: 700;
+}
+
+/* Elements */
+.app-number-tag {
+    background: #eef2ff;
+    color: #6366f1;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 700;
+    font-size: 0.8rem;
+    border: 1px solid #e0e7ff;
+}
+
+.action-edit-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #6366f1;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.action-edit-btn:hover {
+    background: #6366f1;
+    color: white;
+    box-shadow: 0 4px 10px rgba(99, 102, 241, 0.3);
+}
+/* Purple Filter Button */
+.btn-filter-primary {
+    background-color: #4318ff !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.btn-filter-primary:hover {
+    background-color: #3311cc !important;
+    transform: translateY(-1px);
+}
+
+/* Grey/Blue Reset Button */
+.btn-reset-outline {
+    background-color: #f4f7fe !important;
+    color: #4318ff !important;
+    border: 1px solid #e0e5f2 !important;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-weight: 600;
+}
+
+.btn-reset-outline:hover {
+    background-color: #e2e8f0 !important;
+}
+
+.label-small {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    display: block;
+}
+.soft-input {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    color: #334155;
+    background-color: #fff;
+}
+.soft-input:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.15);
+}
+.action-edit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ==================== Approval workflow management ==================== */
+.wf-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.wf-flow-node {
+    background: #eef2ff;
+    color: #4318ff;
+    border: 1px solid #e0e7ff;
+    font-weight: 700;
+    font-size: 0.8rem;
+    padding: 6px 12px;
+    border-radius: 8px;
+}
+.wf-flow-node.wf-flow-final { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+.wf-flow-arrow { color: #a3aed0; }
+
+.wf-form-card { border-left: 4px solid #4318ff; }
+.wf-inactive-row td { opacity: 0.6; }
+
+.wf-seq-list { max-width: 720px; }
+.wf-seq-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+.wf-seq-item.wf-seq-fixed { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.wf-seq-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #4318ff;
+    color: #ffffff;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.wf-seq-fixed .wf-seq-num { background: #16a34a; }
+
+.wf-activate-box {
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 14px 16px;
+    background: #f8fafc;
+}
+.wf-activate-box.on { border-style: solid; border-color: #86efac; background: #f0fdf4; }
+
+/* ==================== Simplified screen ==================== */
+.wf-switch-box {
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    min-width: 260px;
+}
+.wf-switch-box.on { border-style: solid; border-color: #86efac; background: #f0fdf4; }
+.wf-switch-box .form-check-input { cursor: pointer; }
+
+.wf-levels-table { min-width: 900px; }
+.table-bordered-custom thead th { white-space: nowrap; }
+
+.wf-order { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.wf-order-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #6366f1;
+    width: 26px; height: 22px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    line-height: 1;
+    padding: 0;
+}
+.wf-order-btn:hover:not(:disabled) { background: #6366f1; color: #fff; }
+.wf-order-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.wf-users-cell { min-width: 320px; }
+.wf-user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #eef2ff;
+    color: #1b2559;
+    border: 1px solid #e0e7ff;
+    border-radius: 999px;
+    padding: 3px 6px 3px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.wf-chip-x {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0 4px;
+    border-radius: 50%;
+}
+.wf-chip-x:hover:not(:disabled) { color: #dc2626; background: #fee2e2; }
+.wf-add-user .form-select { max-width: 320px; padding: 4px 30px 4px 10px; font-size: 0.82rem; }
+.wf-add-user .btn { padding-top: 4px; padding-bottom: 4px; }
+/* only a handful of levels – show them all, no inner vertical scroll */
+.table-card .table-responsive-scroll { max-height: none; }
+.wf-levels-table .badge { font-size: 0.75rem; white-space: normal; text-align: left; }
+.wf-paused-row:last-child { border-bottom: none !important; }
+.wf-help { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; line-height: 1.6; }
+
+/* ==================== Responsive ==================== */
+@media (max-width: 1199.98px) {
+    .main-content { padding: 1.25rem; }
+}
+@media (max-width: 767.98px) {
+    .main-content { padding: 0.75rem; }
+    .wf-switch-box { width: 100%; min-width: 0; }
+    .wf-add-user .form-select { max-width: none; }
+}
+
+/* Final authority switch (middle levels) */
+.wf-final-switch { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; font-weight: 600; color: #334155; cursor: pointer; user-select: none; }
+.wf-final-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.wf-fs-track { width: 34px; height: 19px; border-radius: 19px; background: #cbd5e1; position: relative; transition: background .15s; flex-shrink: 0; }
+.wf-fs-knob { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+.wf-final-switch input:checked + .wf-fs-track { background: #16a34a; }
+.wf-final-switch input:checked + .wf-fs-track .wf-fs-knob { left: 17px; }
+.wf-final-switch input:disabled + .wf-fs-track { opacity: .6; }
+
+/* FL/CL | Hotel/Bar workflow tabs */
+.wf-tabs { display: inline-flex; gap: 6px; background: #eef2f8; padding: 4px; border-radius: 12px; flex-wrap: wrap; }
+.wf-tabs button { border: 0; background: transparent; padding: 8px 18px; border-radius: 9px; font-weight: 700; color: #475569; font-size: .9rem; }
+.wf-tabs button small { display: block; font-weight: 500; font-size: .7rem; color: #94a3b8; }
+.wf-tabs button.on { background: #fff; color: #0f2c59; box-shadow: 0 1px 3px rgba(15, 44, 89, .15); }
+.wf-tabs button.on small { color: #64748b; }
+
+/* ---------- district coverage (district-scoped levels) ---------- */
+.wf-hb-help {
+  background: #fff8e6;
+  border: 1px solid #f3dca0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #6b5312;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.wf-dist-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #2d5bb9;
+  font-size: 11px;
+}
+.wf-cov-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.wf-cov-pill.ok { background: #e7f6ec; color: #1e7b3c; }
+.wf-cov-pill.gap { background: #fff1e0; color: #a85a00; }
+.wf-cov-pill.stuck { background: #fde8e8; color: #b42318; }
+.wf-cov-scroll { max-height: 520px; overflow: auto; }
+.wf-cov-table th { position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.wf-cov-table td { vertical-align: top; min-width: 220px; }
+.wf-cov-table td:first-child { min-width: 160px; }
+.wf-cov-empty { background: #fffafa; }
+.wf-cov-row-stuck td:first-child { border-left: 3px solid #d92d20; }
+.wf-cov-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 4px 4px 0;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  font-size: 12px;
+}
+
+/* ---------- Assign Labels level ---------- */
+.wf-label-link { font-size: 12px; text-decoration: none; display: block; }
+.wf-label-link:hover { text-decoration: underline; }
+
+/* ---------- bottling plants of Distilleries Office officers ---------- */
+.wf-units { background: #f8fafc; border: 1px solid #e5e9f2; border-radius: 8px; padding: 8px 10px; }
+.wf-unit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.wf-unit-user { font-size: 12px; font-weight: 600; min-width: 140px; color: #1f2a44; }
+.wf-unit-chip {
+  display: inline-flex; align-items: center; gap: 4px; margin: 0; cursor: pointer;
+  font-size: 12px; padding: 2px 8px; border: 1px solid #d9dee8; border-radius: 12px; background: #fff;
+}
+.wf-unit-chip input { accent-color: #16a34a; }
+.wf-unit-chip.on { border-color: #16a34a; background: #effaf3; color: #166534; }
+
+/* ===== Tab 3: Auth Person Workflow ===== */
+.apw-card { background: #fff; border: 1px solid #e3e8f0; border-radius: 12px; padding: 16px 18px; }
+.apw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.apw-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.apw-chip { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; border-radius: 8px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+.apw-chip.start { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+.apw-chip.end { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.apw-arrow { color: #94a3b8; }
+.apw-switch-box { border: 1px solid #e3e8f0; border-radius: 12px; padding: 12px 16px; min-width: 230px; background: #f8fafc; }
+.apw-switch-box.on { background: #f0fdf4; border-color: #86efac; }
+.apw-switch { display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; }
+.apw-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.apw-switch .track { width: 40px; height: 22px; border-radius: 22px; background: #cbd5e1; position: relative; transition: background .15s; }
+.apw-switch .knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.apw-switch input:checked + .track { background: #2563eb; }
+.apw-switch input:checked + .track .knob { left: 21px; }
+.apw-table th { font-size: 11px; text-transform: uppercase; color: #64748b; background: #f8fafc; font-weight: 700; }
+.apw-order { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.apw-num { width: 26px; height: 26px; border-radius: 50%; background: #4f46e5; color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.apw-user { display: inline-flex; align-items: center; background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; border-radius: 16px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+
+/* plant → officer (one row per bottling plant) */
+.wf-plant-table { width: 100%; font-size: 13px; border-collapse: collapse; }
+.wf-plant-table th { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; padding: 2px 6px 6px; }
+.wf-plant-table td { padding: 4px 6px; border-top: 1px solid #e5e9f2; vertical-align: middle; }
+.wf-plant-table td:first-child { font-weight: 600; color: #1f2a44; width: 45%; }
+.wf-plant-table tr.gap td:first-child { color: #dc2626; }
+
+/* Distilleries Office: officer → plants, one line each */
+.wf-plant-users { display: flex; flex-direction: column; gap: 6px; }
+.wf-plant-user { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: #f8fafc; border: 1px solid #e5e9f2; border-radius: 8px; padding: 6px 10px; }
+.wf-pu-name { font-size: 13px; font-weight: 600; color: #1f2a44; min-width: 210px; }
+.wf-pu-plants { display: flex; flex-wrap: wrap; gap: 4px; }
+.wf-pu-plant { display: inline-flex; align-items: center; gap: 4px; background: #effaf3; border: 1px solid #86d3a1; color: #166534; border-radius: 14px; padding: 1px 4px 1px 10px; font-size: 12px; font-weight: 600; }
+.wf-pu-sel { max-width: 260px; }
+
+.wf-pu-add { border: 1px dashed #94a3b8; border-radius: 14px; background: #fff; font-size: 12px; padding: 1px 6px; color: #334155; max-width: 170px; cursor: pointer; }
+
+.wf-no-officer { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wf-no-officer span { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 12px; padding: 1px 8px; font-size: 11px; }
+
+/* compact officer line: name · N plants ▾ · + plant · delete */
+.wf-plant-user { display: block; padding: 6px 10px; }
+.wf-pu-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wf-pu-head .wf-pu-name { min-width: 0; flex: 0 1 auto; }
+.wf-pu-count { border: 1px solid #86d3a1; background: #effaf3; color: #166534; border-radius: 14px; font-size: 12px; font-weight: 600; padding: 1px 10px; cursor: pointer; }
+.wf-pu-list { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed #e2e8f0; columns: 2; column-gap: 18px; font-size: 12px; color: #1f2a44; }
+.wf-pu-list li { break-inside: avoid; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 0; }

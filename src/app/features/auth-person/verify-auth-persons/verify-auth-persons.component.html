@@ -1,0 +1,228 @@
+<div class="d-flex flex-row" style="background-color: #f4f6f9; min-height: 100vh;">
+  <div class="containerSide">
+    <app-sidebar></app-sidebar>
+  </div>
+
+  <div class="container-fluid px-4 py-4 flex-grow-1" style="max-width: calc(100% - 15px);">
+
+    <!-- Page header -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-3 mt-2">
+      <div class="card-body text-center py-3 px-4 text-white" style="background: linear-gradient(135deg, #143366 0%, #1e4d8c 100%);">
+        <h3 class="fw-bold mb-1" style="font-size: 1.5rem; letter-spacing: 0.5px;">Verify Authorized Persons</h3>
+        <p class="text-white-50 small mb-0 text-uppercase" style="font-size: 0.7rem; font-weight: 600;">
+          Review authorised representative registrations level by level
+        </p>
+      </div>
+    </div>
+
+    <!-- Workflow chain + my level -->
+    @if (enabled) {
+      <div class="apv-chain mb-3">
+        <div class="apv-chain-line">
+          <span class="apv-step start"><span class="apv-dot"><i class="fa fa-building"></i></span> Supplier</span>
+          @for (lv of my?.Levels || []; track lv.LevelId) {
+            <span class="apv-bar"></span>
+            <span class="apv-step" [class.me]="lv.LevelId === activeLevelId" [class.mine]="(my?.MyLevelIds || []).includes(lv.LevelId)">
+              <span class="apv-dot">@if (lv.LevelId === activeLevelId) { <i class="fa fa-user"></i> } @else { {{ lv.Position }} }</span>
+              {{ lv.LevelName }}
+              @if (lv.LevelId === activeLevelId) { <small>You</small> }
+            </span>
+          }
+          <span class="apv-bar"></span>
+          <span class="apv-step end"><span class="apv-dot"><i class="fa fa-check"></i></span> Active</span>
+        </div>
+        @if (myLevels.length > 1) {
+          <div class="apv-levels">
+            <span class="small text-muted me-1">Work as:</span>
+            @for (lv of myLevels; track lv.LevelId) {
+              <button type="button" class="btn btn-sm" [class.btn-primary]="lv.LevelId === activeLevelId"
+                [class.btn-outline-primary]="lv.LevelId !== activeLevelId" (click)="selectLevel(lv.LevelId)">{{ lv.LevelName }}</button>
+            }
+          </div>
+        }
+      </div>
+    } @else if (my) {
+      <div class="alert alert-light border small mb-3">
+        <i class="fa fa-info-circle me-1 text-primary"></i>
+        Verification workflow is <b>OFF</b> – requests are verified in one step.
+        @if (my.IsAdmin) { Turn it ON from <b>Auth Person Workflow</b>. }
+      </div>
+    }
+
+    @if (offForOfficer) {
+      <div class="card border-0 shadow-sm rounded-4 text-center py-5 bg-white">
+        <div class="card-body">
+          <i class="fa fa-toggle-off fa-2x text-warning mb-2"></i>
+          <h6 class="fw-bold">Auth Person Verification Workflow is OFF.</h6>
+          <p class="text-muted small mb-0">You are added to a verification level. Requests will appear here once the Admin turns the workflow ON.</p>
+        </div>
+      </div>
+    } @else if (noAccess) {
+      <div class="card border-0 shadow-sm rounded-4 text-center py-5 bg-white">
+        <div class="card-body">
+          <i class="fa fa-lock fa-2x text-muted mb-2"></i>
+          <h6 class="fw-bold">You are not added to any verification level.</h6>
+          <p class="text-muted small mb-0">Ask the administrator to add you in Auth Person Workflow.</p>
+        </div>
+      </div>
+    } @else {
+
+    <!-- Tabs -->
+    <div class="apv-tabs mb-3">
+      @for (t of tabs; track t) {
+        <button type="button" [class.on]="tab === t" (click)="selectTab(t)">{{ t }}</button>
+      }
+    </div>
+
+    <!-- Company cards -->
+    @if (loading) {
+      <div class="text-center py-5 text-muted"><i class="fa fa-spinner fa-spin me-1"></i> Loading…</div>
+    } @else if (items.length > 0) {
+      <div class="row g-3">
+        @for (company of getCompanyKeys(); track company) {
+          <div class="col-md-4 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 h-100 bg-white supplier-card">
+              <div class="card-body p-3 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+                      <i class="fa fa-building"></i>
+                    </div>
+                    <span class="badge rounded-pill px-2 py-1"
+                      [ngClass]="tab === 'Pending' ? 'bg-danger bg-opacity-10 text-danger' : 'bg-secondary bg-opacity-10 text-secondary'">
+                      {{ groupedByCompany[company].length }} {{ tab }}
+                    </span>
+                  </div>
+                  <h6 class="fw-bold text-dark mb-2 text-truncate" [title]="company" style="font-size: 0.95rem;">{{ company }}</h6>
+                  <p class="text-muted small mb-3" style="font-size: 0.78rem;">
+                    {{ tab === 'Pending' ? 'Review and verify registration requests.' : 'View requests.' }}
+                  </p>
+                </div>
+                <button class="btn btn-dark w-100 rounded-3 shadow-sm" (click)="openSupplierModal(company)"
+                  style="background-color: #143366; border-color: #143366; font-size: 0.8rem;">
+                  <i class="fa fa-eye me-1"></i> View Requests
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="card border-0 shadow-sm rounded-4 text-center py-5 bg-white">
+        <div class="card-body py-4">
+          <div class="bg-success bg-opacity-10 text-success rounded-circle mx-auto d-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px;">
+            <i class="fa fa-check fa-lg"></i>
+          </div>
+          <h6 class="fw-bold mb-1">All clear</h6>
+          <p class="text-muted small mb-0">{{ emptyText() }}</p>
+        </div>
+      </div>
+    }
+    }
+  </div>
+</div>
+
+<!-- ========== Requests of one company ========== -->
+@if (isSupplierModalOpen) {
+<div class="apv-backdrop" (click)="closeSupplierModal()"></div>
+<div class="apv-modal">
+  <div class="apv-modal-head">
+    <div>
+      <div class="small text-primary fw-bold text-uppercase">{{ tab }} requests
+        @if (enabled && activeLevel) { · {{ activeLevel.LevelName }} }</div>
+      <h5 class="mb-0 fw-bold">{{ selectedSupplierName }}</h5>
+    </div>
+    <button type="button" class="apv-x" (click)="closeSupplierModal()"><i class="fa fa-times"></i></button>
+  </div>
+
+  <div class="apv-modal-body">
+    @for (p of selectedSupplierRequests; track p.AuthPersonId) {
+    <div class="apv-card">
+      <div class="apv-card-top">
+        <img [src]="getFileUrl(p.PhotoPath || '')" alt="" class="apv-photo" (click)="fileViewer.openPath(p.PhotoPath, 'Photo')"
+          onerror="this.style.visibility='hidden'">
+        <div class="flex-grow-1 min-w-0">
+          <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+              <h6 class="fw-bold mb-0">{{ p.AuthPersonName }}</h6>
+              <div class="small text-muted">{{ p.Designation || '-' }} · {{ p.AuthPersonMobile || '-' }}</div>
+            </div>
+            @if (p.LastAction === 'RESUBMITTED') { <span class="badge bg-info text-dark align-self-start">Resubmitted</span> }
+            @if (tab === 'Pending' && p.LastAction === 'SENT_BACK') {
+              <span class="badge bg-warning text-dark align-self-start"><i class="fa fa-undo me-1"></i> Returned by {{ p.LastActionLevel }}</span>
+            }
+          </div>
+          <div class="apv-grid mt-2">
+            <div><small>Father's name</small><b>{{ p.PersonName || '-' }}</b></div>
+            @if (p.AlternateMobile) { <div><small>Alternate mobile</small><b>{{ p.AlternateMobile }}</b></div> }
+            <div><small>ID card type</small><b>{{ p.IdCardType || '-' }}</b></div>
+            <div class="wide"><small>Address</small><b>{{ p.AuthPersonAddress || '-' }}</b></div>
+            @if (p.SubmittedDate) { <div><small>Submitted</small><b>{{ p.SubmittedDate | date:'dd/MM/yyyy HH:mm' }}</b></div> }
+            @if (tab !== 'Pending' && p.CurrentLevelName && p.VerificationStatus === 0) { <div><small>Now at</small><b>{{ p.CurrentLevelName }}</b></div> }
+          </div>
+          @if (tab === 'Pending' && p.LastAction === 'SENT_BACK' && p.VerifyRemark) {
+          <div class="alert alert-warning py-2 px-3 small mt-2 mb-0">
+            <b>{{ p.LastActionLevel }}</b> ({{ p.LastActionBy }}) returned it: "{{ p.VerifyRemark }}"
+            – check again, then verify or return.
+          </div>
+          }
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" (click)="fileViewer.openPath(p.PhotoPath, 'Photo')"><i class="fa fa-image me-1"></i> Photo</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" (click)="fileViewer.openPath(p.IdCardPath, 'ID Card')"><i class="fa fa-id-card me-1"></i> ID Card</button>
+            <button type="button" class="btn btn-sm btn-outline-info rounded-pill" (click)="fileViewer.openPath(p.AuthLetterPath, 'Authorisation Letter')"><i class="fa fa-file-text me-1"></i> Authorisation Letter</button>
+            <button type="button" class="btn btn-sm btn-light border rounded-pill" (click)="toggleHistory(p)"><i class="fa fa-history me-1"></i> History</button>
+          </div>
+        </div>
+      </div>
+
+      @if (historyOpen[p.AuthPersonId]) {
+      <div class="apv-history">
+        @if (history[p.AuthPersonId]; as h) {
+          @if (h.Steps.length) {
+          <div class="apv-mini">
+            @for (s of h.Steps; track s.LevelId; let last = $last) {
+              <span class="apv-mini-step" [ngClass]="'s-' + s.State">{{ s.LevelName }}</span>
+              @if (!last) { <span class="apv-mini-bar"></span> }
+            }
+          </div>
+          }
+          @for (x of h.Items; track x.HistoryId) {
+          <div class="apv-h-row">
+            <span class="badge" [ngClass]="actionClass(x.ActionCode)">{{ actionLabel(x.ActionCode) }}</span>
+            <span class="small">@if (x.LevelName) { <b>{{ x.LevelName }}</b> · } {{ x.ActionByName }} · {{ x.ActionDate | date:'dd/MM/yyyy HH:mm' }}</span>
+            @if (x.Remarks) { <div class="small text-muted w-100 ps-1">"{{ x.Remarks }}"</div> }
+          </div>
+          } @empty { <div class="small text-muted">No history yet.</div> }
+        } @else { <div class="small text-muted"><i class="fa fa-spinner fa-spin"></i> Loading…</div> }
+      </div>
+      }
+
+      @if (tab === 'Pending') {
+      <div class="apv-actions">
+        <textarea class="form-control form-control-sm" rows="2" [(ngModel)]="remarks[p.AuthPersonId]"
+          placeholder="Remark (required for Return / Reject)"></textarea>
+        <div class="d-flex flex-wrap gap-2 justify-content-end mt-2">
+          @if (enabled) {
+          <button type="button" class="btn btn-sm btn-outline-warning" [disabled]="busyId === p.AuthPersonId" (click)="act(p, 'RETURN')">
+            <i class="fa fa-undo me-1"></i> {{ returnText() }}
+          </button>
+          }
+          @if (canReject) {
+          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busyId === p.AuthPersonId" (click)="act(p, 'REJECT')">
+            <i class="fa fa-ban me-1"></i> Reject
+          </button>
+          }
+          <button type="button" class="btn btn-sm btn-success px-3" [disabled]="busyId === p.AuthPersonId" (click)="act(p, 'VERIFY')">
+            @if (busyId === p.AuthPersonId) { <i class="fa fa-spinner fa-spin me-1"></i> } @else { <i class="fa fa-check me-1"></i> }
+            {{ verifyText() }}
+          </button>
+        </div>
+      </div>
+      } @else if (p.VerifyRemark) {
+      <div class="small text-muted mt-2"><i class="fa fa-comment-o me-1"></i> {{ p.VerifyRemark }}</div>
+      }
+    </div>
+    }
+  </div>
+</div>
+}

@@ -1,0 +1,627 @@
+<div class="d-flex flex-row">
+  <div class="containerSide">
+    <app-sidebar></app-sidebar>
+  </div>
+
+  @if (!isEmptyObject(selectedOfficeSupplierApplication())) {
+  <div class="container-fluid detail-content px-2 px-sm-3 py-3 py-lg-5 mx-auto">
+    <div class="row d-flex justify-content-sm-start g-0">
+      <div class="col-xl-10 col-lg-12 col-md-12 col-12 detail-col">
+        <div class="card shadow-lg rounded-lg border-0">
+          <div class="card-body detail-card-body">
+            <div class="detail-header">
+              <h5 class="fw-semibold mb-0">Application No: <span class="text-primary text-break">{{
+                  selectedOfficeSupplierApplication()['EalApplicationNo'] }}</span></h5>
+              <h5 class="fw-semibold mb-0">Date: <span class="text-primary">{{
+                  selectedOfficeSupplierApplication()['CreateDate'] | date: "dd-MM-yyyy" }}</span></h5>
+              <div class="d-flex flex-wrap align-items-center gap-2 detail-header-actions">
+                <button class="btn btn-outline-primary d-inline-flex align-items-center gap-1 shadow-sm"
+                  (click)="previewDraftPermit()">
+                  <i class="fa fa-eye me-1"></i> Preview Document
+                </button>
+
+                <ng-container *ngIf="!workflowMode && canShowDigitalSign()">
+                  <button class="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm"
+                    (click)="openAdobeSignModal()">
+                    <i class="fa fa-certificate me-1"></i> Digital Sign & Issue
+                  </button>
+                </ng-container>
+
+                <button class="btn btn-secondary" (click)="goBack()">
+                  ← Back
+                </button>
+              </div>
+            </div>
+            <hr>
+
+            <!-- ================= APPROVAL WORKFLOW PROGRESS (configured levels) ================= -->
+            @if (workflowMode && wfInfo) {
+            <div class="wf-progress mb-3">
+              @for (step of wfInfo.Steps; track step.LevelId) {
+              <div class="wf-step" [ngClass]="'wf-step-' + step.State">
+                <span class="wf-dot">
+                  @if (step.State === 'done') { <i class="fa fa-check"></i> }
+                  @else if (step.State === 'rejected') { <i class="fa fa-times"></i> }
+                  @else if (step.State === 'query') { <i class="fa fa-question"></i> }
+                  @else { {{ step.Position }} }
+                </span>
+                <span class="wf-step-label">{{ step.LevelName }}@if (step.State === 'query') { <small class="d-block">Query raised</small> }</span>
+              </div>
+              <span class="wf-step-line"></span>
+              }
+              <div class="wf-step"
+                [ngClass]="wfPermitDsc.DscCompleted || wfAfterIssue ? 'wf-step-done' : (wfInfo.Stage === 'PERMIT_DSC' ? 'wf-step-current' : 'wf-step-upcoming')">
+                <span class="wf-dot"><i class="fa fa-certificate"></i></span>
+                <span class="wf-step-label">Digital Sign</span>
+              </div>
+              <span class="wf-step-line"></span>
+              <div class="wf-step"
+                [ngClass]="wfPermitDsc.PermitCompleted || wfAfterIssue ? 'wf-step-done' : (wfInfo.Stage === 'PERMIT_DSC' && wfPermitDsc.DscCompleted ? 'wf-step-current' : 'wf-step-upcoming')">
+                <span class="wf-dot"><i class="fa fa-file-text"></i></span>
+                <span class="wf-step-label">Generate Permit</span>
+              </div>
+              <span class="wf-step-line"></span>
+              <div class="wf-step" [ngClass]="wfAfterIssue ? 'wf-step-done' : 'wf-step-upcoming'">
+                <span class="wf-dot"><i class="fa fa-check-circle"></i></span>
+                <span class="wf-step-label">Issued</span>
+              </div>
+              <span class="wf-step-line"></span>
+              <div class="wf-step" [ngClass]="wfInfo.Stage === 'COMPLETED' ? 'wf-step-done' : (wfInfo.Stage === 'ISSUED' ? 'wf-step-current' : 'wf-step-upcoming')">
+                <span class="wf-dot"><i class="fa fa-shield"></i></span>
+                <span class="wf-step-label">Completed</span>
+              </div>
+            </div>
+            @if (wfOpenQuery) {
+            <div class="wf-query-box mb-3">
+              <div class="wf-query-icon"><i class="fa fa-question-circle"></i></div>
+              <div class="flex-grow-1">
+                <div class="fw-bold">Query from {{ wfOpenQuery.LevelName }}
+                  <span class="fw-normal text-muted small">· {{ wfOpenQuery.ByName }} · {{ wfOpenQuery.Date | date:'dd/MM/yyyy HH:mm' }}</span></div>
+                <div class="mt-1">"{{ wfOpenQuery.Remarks }}"</div>
+                <div class="small text-muted mt-1">
+                  Sent to {{ wfInfo.CurrentLevel?.LevelName }}. Write the reply in the Remark box and press
+                  <b>Reply to {{ wfOpenQuery.LevelName }}</b> – it goes straight back to {{ wfOpenQuery.LevelName }}.
+                  @if (wfPermissions.CanQuery && wfInfo.PreviousLevelName) {
+                    If you need details from {{ wfInfo.PreviousLevelName }}, write your question and press <b>Ask {{ wfInfo.PreviousLevelName }}</b>.
+                  }
+                </div>
+              </div>
+            </div>
+            }
+            @if (wfInfo?.SupplierQuery) {
+            <div class="wf-query-box mb-3">
+              <div class="wf-query-icon"><i class="fa" [class.fa-hourglass-half]="wfInfo.SupplierQuery.Open" [class.fa-reply]="!wfInfo.SupplierQuery.Open"></i></div>
+              <div class="flex-grow-1">
+                <div class="fw-bold">Query to supplier
+                  <span class="fw-normal text-muted small">· {{ wfInfo.SupplierQuery.ByName }} ({{ wfInfo.SupplierQuery.LevelName }}) · {{ wfInfo.SupplierQuery.Date | date:'dd/MM/yyyy HH:mm' }}</span></div>
+                <div class="mt-1">"{{ wfInfo.SupplierQuery.Remarks }}"</div>
+                @if (wfInfo.SupplierQuery.Open) {
+                <div class="small text-danger mt-1"><i class="fa fa-clock-o me-1"></i>Waiting for the supplier's reply – Accept is enabled after the reply.</div>
+                } @else {
+                <div class="mt-2"><b>Supplier reply</b>
+                  <span class="text-muted small">· {{ wfInfo.SupplierQuery.ReplyBy }} · {{ wfInfo.SupplierQuery.ReplyDate | date:'dd/MM/yyyy HH:mm' }}</span></div>
+                <div>"{{ wfInfo.SupplierQuery.Reply }}"</div>
+                <app-attach-list [files]="wfInfo.SupplierQuery.ReplyFiles"></app-attach-list>
+                }
+              </div>
+            </div>
+            }
+            @if (wfIsApprovalStage) {
+            <div class="alert alert-light border small d-flex flex-wrap gap-2 gap-md-3 align-items-center py-2">
+              <span><strong>Current level:</strong> {{ wfInfo.CurrentLevel.LevelName }}</span>
+              <span><strong>Previous:</strong> {{ wfInfo.PreviousLevelName || 'Applicant' }}</span>
+              <span><strong>Next:</strong> {{ wfInfo.NextLevelName || 'Digital Sign & Permit Generation' }}</span>
+            </div>
+            }
+            }
+
+            <h6 class="text-primary fw-bold mb-2"><i class="fa fa-building me-2"></i>Company Details</h6>
+            <div class="p-3 bg-light rounded mb-3">
+              <p><strong>Name:</strong> {{ selectedOfficeSupplierApplication()['Company_name'] }}</p>
+              <p><strong>Address:</strong> {{ selectedOfficeSupplierApplication()['Address'] }}</p>
+              <p><strong>District:</strong> {{ displayDistrictName() }} | <strong>State:</strong> {{
+                selectedOfficeSupplierApplication()['State'] }}</p>
+              <p><strong>Pin:</strong> {{ selectedOfficeSupplierApplication()['Pin'] }} | <strong>Mode of
+                  Transport:</strong> {{ selectedOfficeSupplierApplication()['ModeOfTransport'] }} |
+                <strong>Route:</strong> {{ selectedOfficeSupplierApplication()['Route'] }}
+              </p>
+            </div>
+
+            <app-auth-person-detail #authView></app-auth-person-detail>
+            <h6 class="text-primary fw-bold mb-2">
+              <a class="pcd-link" (click)="authView.open(officeAppId)" title="View full details of the Authorised Person">
+                <i class="fa fa-check-circle me-2"></i>Authorised Person <i class="fa fa-external-link"></i>
+              </a>
+            </h6>
+            <div class="p-3 bg-light rounded mb-3 apd-click" (click)="authView.open(officeAppId)" title="Click to view full details">
+              <p><strong>Name:</strong> {{ selectedOfficeSupplierApplication()['AuthPersonName'] }}</p>
+              <p><strong>Phone:</strong> {{ selectedOfficeSupplierApplication()['AuthPersonPhone'] }}</p>
+              <p><strong>Address:</strong> {{ selectedOfficeSupplierApplication()['AuthPersonAdd'] }}</p>
+            </div>
+
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-file-text me-2"></i> Purchase Orders</h6>
+            <div class="table-responsive table-scroll mb-3">
+              <table class="table table-hover table-bordered align-middle">
+                <thead class="table-primary">
+                  <tr>
+                    <th>Purchase Order Date</th>
+                    <th>Purchase Order Number</th>
+                    <th>Quantity</th>
+                    <!-- <th>Amount</th> -->
+                    <th>Remaining Qty</th>
+                    <th>Valid Upto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (po of filteredPurchaseOrders; track po) {
+                  <tr>
+                    <td>{{ (po.PODate || po.PurchaseOrderDate || po.CreatedAt) | date: 'dd/MM/yyyy' }}</td>
+                    <td>
+                      <a class="pcd-link" title="View Purchase Order details"
+                        (click)="docView.openPo(po.PurchaseOrderNo || po.PurchaseOrderNumber, officeAppId)">
+                        <strong>{{ po.PurchaseOrderNo || po.PurchaseOrderNumber || '-' }}</strong>
+                        <i class="fa fa-external-link"></i>
+                      </a>
+                    </td>
+                    <td>{{ (po.TotalQty || po.Quantity || 0) | number }}</td>
+                    <!-- <td>₹ {{ (po.POAmount || po.Amount || 0) | number }}</td> -->
+                    <td>{{ (po.RemainingQty !== undefined && po.RemainingQty !== null && po.RemainingQty !== 'null') ?
+                      (po.RemainingQty | number) : '-' }}</td>
+                    <td>{{ (po.ValidUpto || po.CreatedAt) | date: 'dd/MM/yyyy' }}</td>
+                  </tr>
+                  } @empty {
+                  <tr>
+                    <td colspan="5" class="text-center text-muted py-3">
+                      No Purchase Orders found for this application.
+                    </td>
+                  </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <app-po-challan-detail #docView></app-po-challan-detail>
+
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-file me-2"></i> Challan Details</h6>
+            <div class="table-responsive mb-3">
+              <table class="table table-hover table-bordered align-middle">
+                <thead class="table-primary">
+                  <tr>
+                    <th>Challan Date</th>
+                    <th>Challan Number</th>
+                    <th>Challan Amount</th>
+                    <th>Remaining Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (ch of filteredChallans; track ch) {
+                  <tr>
+                    <td>{{ (ch.ChallanDate || ch.CreatedAt) | date: 'dd/MM/yyyy' }}</td>
+                    <td>
+                      <a class="pcd-link" title="View Challan details"
+                        (click)="docView.openChallan(ch.ChallanNo || ch.ChallanNumber, officeAppId)">
+                        {{ ch.ChallanNo || ch.ChallanNumber }}
+                        <i class="fa fa-external-link"></i>
+                      </a>
+                    </td>
+                    <td>₹ {{ (ch.ChallanAmount || ch.Amount) | number }}</td>
+                    <td>{{ (ch.RemainingAmount !== undefined && ch.RemainingAmount !== null) ? (ch.RemainingAmount |
+                      number) : '-' }}</td>
+                  </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-list-alt me-2"></i> Demand Details & Mapped Ranges
+            </h6>
+            <div class="table-responsive mb-3">
+              <table class="table table-hover table-bordered align-middle m-0">
+                <thead class="table-primary">
+                  <tr>
+                    <th>Liquor Type</th>
+                    <th>Label Applied Quantity</th>
+                    <th>Label Assigned Quantity</th>
+                    <th>Start No - End No Ranges</th>
+                    <th>Action Workspace</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (demand of selectedOfficeSupplierApplication()['DemandDataObject']; track demand; let i = $index)
+                  {
+                  <tr>
+                    <td class="fw-semibold text-uppercase">{{ demand.type }}</td>
+                    <td><strong>{{ demand.qty || 0 }}</strong></td>
+                    <td>
+                      <span class="fw-bold" [ngClass]="demand.assignedQuantity > 0 ? 'text-success' : 'text-danger'">
+                        {{ demand.assignedQuantity || 0 }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="badge p-2 fs-6 w-100 text-start text-wrap font-monospace"
+                        [ngClass]="demand.assignedQuantity > 0 ? 'bg-success text-white' : 'bg-warning text-dark'">
+                        {{ demand.rangeDisplay_text }}
+                      </span>
+                    </td>
+                    @if (i === 0) {
+                    <td [attr.rowspan]="selectedOfficeSupplierApplication()['DemandDataObject'].length"
+                      class="text-center align-middle">
+                      @if (canShowAssignLabels()) {
+                      <button type="button" class="btn btn-info text-white shadow-sm" (click)="openAssignModal('edit')">
+                        <i class="fa fa-tags me-1"></i> Assign Labels
+                      </button>
+                      } @else if (workflowMode && wfIsApprovalStage) {
+                      <span class="badge bg-light text-dark border p-2">
+                        <i class="fa fa-eye me-1"></i> Assigned at first level (read-only)
+                      </span>
+                      }
+                      @if (selectedOfficeSupplierApplication().Status == '5' ||
+                      selectedOfficeSupplierApplication().Status == '6') {
+                      <span class="badge bg-primary p-2 fs-6 d-block shadow-sm mt-1">
+                        <i class="fa fa-lock me-1"></i> Labels Locked & Approved
+                      </span>
+                      }
+                      @if (selectedOfficeSupplierApplication().Status == '4') {
+                      <button type="button" class="btn btn-danger btn-sm" disabled>
+                        Rejected
+                      </button>
+                      }
+                    </td>
+                    }
+                  </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (!workflowMode || (wfIsApprovalStage && wfPermissions.CanAccept) || wfCanActOnPermit) {
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-comment-o me-2"></i> Remarks</h6>
+            <div class="table-responsive">
+              <form>
+                <textarea class="form-control" rows="3" [placeholder]="workflowMode ? wfRemarksPlaceholder : 'Enter remark...'" [(ngModel)]="remarks"
+                  name="remarks" maxlength="1000"></textarea>
+              </form>
+            </div>
+            }
+
+            <!-- ================= FINAL LEVEL: ONE BUTTON – DIGITAL SIGN & PERMIT GENERATE ================= -->
+            @if (wfIsPermitStage || wfAfterIssue) {
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-certificate me-2"></i> Digital Sign &amp; Permit Generate</h6>
+            <div class="permit-box mb-3">
+              <div class="permit-info">
+                @if (wfAfterIssue) {
+                  <div><span class="badge bg-success"><i class="fa fa-check-circle me-1"></i> Permit issued</span>
+                    <span class="small ms-2">Permit No: <b>{{ wfPermitDsc.PermitNo || '-' }}</b>
+                      @if (wfPermitDsc.DscSignerName) { · Signed by {{ wfPermitDsc.DscSignerName }} }
+                      @if (wfPermitDsc.PermitGeneratedDate) { · {{ wfPermitDsc.PermitGeneratedDate | date:'dd/MM/yyyy HH:mm' }} }</span></div>
+                } @else if (wfPermitDsc.DscCompleted) {
+                  <div><span class="badge bg-warning text-dark">Signed – permit not generated yet</span>
+                    <span class="small ms-2">{{ wfPermitDsc.DscSignerName }} · {{ wfPermitDsc.DscSignedDate | date:'dd/MM/yyyy HH:mm' }}</span></div>
+                } @else {
+                  <div class="small text-muted">One click: the document is digitally signed with your DSC token and the permit is generated right after.</div>
+                }
+              </div>
+              <div class="permit-action">
+                @if (wfIsPermitStage && (wfPermissions.CanSign || wfPermissions.CanGeneratePermit)) {
+                <button type="button" class="btn btn-primary px-4" [disabled]="isSigning || wfBusy" (click)="signAndGenerate()">
+                  @if (isSigning || wfBusy) { <i class="fa fa-spinner fa-spin me-1"></i> Processing… }
+                  @else { <i class="fa fa-certificate me-1"></i> Digital Sign &amp; Permit Generate }
+                </button>
+                }
+              </div>
+            </div>
+
+            @if (wfAfterIssue) {
+            <h6 class="text-primary fw-bold mt-3"><i class="fa fa-shield me-2"></i> Handover &amp; Gate Pass</h6>
+            <div class="permit-box mb-3">
+              <div class="permit-info">
+                @if (wfInfo?.Stage === 'COMPLETED') {
+                  <span class="badge bg-success"><i class="fa fa-shield me-1"></i> Handed over – Gate Pass issued</span>
+                  @if (wfPermitDsc.HandoverDate) { <span class="small ms-2">{{ wfPermitDsc.HandoverDate | date:'dd/MM/yyyy, hh:mm a' }}</span> }
+                } @else {
+                  <span class="badge bg-warning text-dark">Waiting for handover – the Gate Keeper verifies the receiving OTP</span>
+                }
+              </div>
+              @if (wfInfo?.Stage === 'COMPLETED') {
+              <div class="permit-action d-flex flex-wrap gap-2 align-items-center">
+                <span class="small fw-bold">Permit + Gate Pass</span>
+                <button type="button" class="btn btn-outline-primary btn-sm" (click)="openGatePass('preview')"><i class="fa fa-eye me-1"></i> Preview</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" (click)="openGatePass('print')"><i class="fa fa-print me-1"></i> Print</button>
+                <button type="button" class="btn btn-success btn-sm" (click)="openGatePass('download')"><i class="fa fa-download me-1"></i> PDF</button>
+              </div>
+              }
+            </div>
+            }
+            }
+
+            <!-- ================= WORKFLOW ACTIONS: Accept / Reject ================= -->
+            @if (wfIsApprovalStage) {
+            <div class="d-flex flex-wrap gap-2 mt-4 justify-content-center detail-actions">
+              @if (wfPermissions.CanFinalApprove) {
+              <button type="button" class="btn btn-primary px-4" [disabled]="wfBusy"
+                (click)="openWorkflowConfirm('wf-accept')">
+                <i class="fa me-1" [class.fa-check]="wfApproveStep" [class.fa-share]="!wfApproveStep"></i> {{ wfApproveStep ? 'Final Accept & send to ' : 'Send to ' }}{{ wfInfo?.NextLevelName || 'next level' }}
+              </button>
+              <button type="button" class="btn btn-success px-4" [disabled]="wfBusy"
+                (click)="openWorkflowConfirm('wf-final')">
+                <i class="fa fa-check-circle me-1"></i> Final Accept
+              </button>
+              } @else {
+              <button type="button" class="btn btn-success px-4" [disabled]="wfBusy || !wfPermissions.CanAccept"
+                (click)="openWorkflowConfirm('wf-accept')">
+                <i class="fa me-1" [class.fa-reply]="wfOpenQuery" [class.fa-check]="!wfOpenQuery && (wfApproveStep || wfIsLastLevel)" [class.fa-share]="!wfOpenQuery && !wfApproveStep && !wfIsLastLevel"></i> {{ wfOpenQuery ? ('Reply to ' + wfOpenQuery.LevelName) : ((wfApproveStep || wfIsLastLevel) ? 'Final Accept' : 'Forward') }}
+              </button>
+              }
+              @if (wfPermissions.CanQuery) {
+              <button type="button" class="btn btn-warning px-4" [disabled]="wfBusy"
+                (click)="openWorkflowConfirm('wf-query')">
+                <i class="fa fa-question-circle me-1"></i> {{ wfOpenQuery ? ('Ask ' + (wfInfo?.PreviousLevelName || 'previous level')) : ('Query to ' + (wfInfo?.PreviousLevelName || 'previous level')) }}
+              </button>
+              }
+              @if (wfPermissions.CanReject) {
+              <button type="button" class="btn btn-danger px-4" [disabled]="wfBusy"
+                (click)="openWorkflowConfirm('wf-reject')">
+                <i class="fa fa-times me-1"></i> Reject
+              </button>
+              }
+            </div>
+            }
+            <!-- ================= Revert final work one level down: Commissioner → Addl. Commissioner → DEO → ADO ================= -->
+            @if (workflowMode && wfPermissions.FinalGivenTo && !wfPermissions.CanDelegateFinal) {
+            <div class="text-center small mt-3"><span class="badge bg-light text-dark border"><i class="fa fa-undo me-1"></i>Final work reverted to {{ wfPermissions.FinalGivenTo }}</span></div>
+            }
+            @if (workflowMode && wfPermissions.CanDelegateFinal) {
+            <div class="wf-delegate mt-3">
+              @if (!delegateOpen) {
+              <div class="wf-revert-strip">
+                <span class="wf-revert-icon"><i class="fa fa-undo"></i></span>
+                <div class="wf-revert-text">
+                  <div class="wf-revert-title">Cannot do {{ wfIsPermitStage ? 'Digital Sign + Permit' : 'the final approval' }}?</div>
+                  <div class="wf-revert-sub">Send it one level down – {{ delegateTargetName }} will do it.</div>
+                </div>
+                <button type="button" class="btn wf-revert-btn" [disabled]="wfBusy" (click)="openDelegate()">
+                  <i class="fa fa-undo me-1"></i> Revert to {{ delegateTargetName }}
+                </button>
+              </div>
+              } @else {
+              <div class="wf-delegate-box">
+                <div class="fw-semibold mb-1"><i class="fa fa-undo me-1"></i>Revert to {{ delegateTargetName }}</div>
+                <div class="small text-muted mb-2">
+                  {{ wfIsPermitStage ? (delegateTargetName + ' will do Digital Sign + Generate Permit + handover OTP for this application.')
+                                     : (delegateTargetName + ' will get this application for Final Accept / Query / Reject, then Digital Sign + Permit.') }}
+                  If {{ delegateTargetName }} also cannot do it, it can revert it one level further down.
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-start">
+                  <input type="text" class="form-control form-control-sm" style="max-width:360px" maxlength="300"
+                         placeholder="Reason (required)" [(ngModel)]="delegateRemarks">
+                  <button type="button" class="btn wf-revert-btn btn-sm px-3" [disabled]="wfBusy || !delegateTargetId || !(delegateRemarks || '').trim()"
+                          (click)="delegateFinal()">
+                    @if (wfBusy) { <i class="fa fa-spinner fa-spin me-1"></i> } Revert
+                  </button>
+                  <button type="button" class="btn btn-light btn-sm" [disabled]="wfBusy" (click)="delegateOpen = false">Cancel</button>
+                </div>
+              </div>
+              }
+            </div>
+            }
+
+            @if (workflowMode && wfPermissions.Reason && !wfIsPermitStage) {
+            <div class="text-center small text-muted mt-2"><i class="fa fa-info-circle me-1"></i>{{ wfPermissions.Reason
+              }}</div>
+            }
+
+            <div class="d-flex flex-wrap gap-2 mt-4 justify-content-center detail-actions">
+              @for (action of filteredActions(); track action) {
+              <button type="button" class="btn text-white" [ngClass]="action.class" (click)="onActionClick(action)">
+                {{ action.label }}
+              </button>
+              }
+            </div>
+
+            <!-- Remarks & action history: every step, who did it, when, with remark -->
+            @if (wfRemarkHistory.length) {
+            <h6 class="text-primary fw-bold mt-4"><i class="fa fa-history me-2"></i> Remarks &amp; History</h6>
+            <div class="wf-rt">
+              @for (h of wfRemarkHistory; track $index) {
+              <div class="wf-rt-item" [ngClass]="historyTone(h.ActionCode)">
+                <div class="wf-rt-dot"><i class="fa" [ngClass]="historyIcon(h.ActionCode)"></i></div>
+                <div class="wf-rt-body">
+                  <div class="wf-rt-head">
+                    <span class="wf-rt-action">{{ historyTitle(h) }}</span>
+                    <span class="wf-rt-time"><i class="fa fa-clock-o me-1"></i>{{ h.ActionDate | date:'dd/MM/yyyy, hh:mm a' }}</span>
+                  </div>
+                  <div class="wf-rt-by">
+                    <i class="fa fa-user-o me-1"></i>By: {{ historyBy(h) }}
+                  </div>
+                  @if (h.Remarks) { <div class="wf-rt-remark">{{ h.Remarks }}</div> }
+                  <app-attach-list [files]="h.Files"></app-attach-list>
+                </div>
+              </div>
+              }
+            </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  }
+</div>
+
+<!-- ================= ASSIGN LABELS MODAL ================= -->
+<div class="modal fade" id="assignModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title fw-bold">
+          <i class="fa fa-tags me-2"></i> Assign EAL Labels from Available Stock
+        </h5>
+        <button type="button" class="btn-close btn-close-white" (click)="labelAssignment('cancel')"></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <!-- Labels are picked automatically: oldest box first, spools in number order, never more than applied -->
+        @if (autoLoading) {
+        <div class="text-center text-muted py-4"><i class="fa fa-spinner fa-spin"></i> Picking labels from stock…</div>
+        } @else if (autoError) {
+        <div class="alert alert-danger">{{ autoError }}</div>
+        } @else {
+        <div class="al-info"><i class="fa fa-magic"></i> Labels are picked automatically from stock – oldest box first, spool by spool.
+          Check them and press <b>Confirm Assignment</b>.</div>
+
+        @for (line of autoLines; track line.DetailId) {
+        <div class="al-card">
+          <div class="al-card-head">
+            <div><b>{{ line.TypeName }}</b>
+              <span class="al-sub">Spool = {{ line.LabelsPerSpool | number }} labels</span></div>
+            <span class="al-badge" [class.ok]="line.Short === 0" [class.bad]="line.Short > 0">
+              {{ line.Assigned | number }} / {{ line.Requested | number }}
+            </span>
+          </div>
+          @if (line.Warning) { <div class="al-warn"><i class="fa fa-exclamation-triangle"></i> {{ line.Warning }}</div> }
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle m-0">
+              <thead class="table-light">
+                <tr><th>Box No</th><th>Spool</th><th>Start No</th><th>End No</th><th class="text-end">Labels</th><th>Spool</th></tr>
+              </thead>
+              <tbody>
+                @for (r of line.Ranges; track $index) {
+                <tr>
+                  <td class="fw-semibold">{{ r.BoxNo }}</td>
+                  <td>{{ r.SpoolId }}</td>
+                  <td class="font-monospace">{{ r.Start }}</td>
+                  <td class="font-monospace">{{ r.End }}</td>
+                  <td class="text-end fw-bold">{{ r.Qty | number }}</td>
+                  <td>@if (r.FullSpool) { <span class="badge bg-success">Full</span> } @else { <span class="badge bg-warning text-dark">Part</span> }</td>
+                </tr>
+                } @empty {
+                <tr><td colspan="6" class="text-center text-muted py-3">No free stock for this EAL type.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        }
+        }
+      </div>
+
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" (click)="labelAssignment('cancel')">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-success px-4" (click)="labelAssignment('confirmAssign')"
+          [disabled]="autoLoading || !!autoError || !autoLines.length">
+          <i class="fa fa-check me-1"></i> Confirm Assignment
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APPROVE / REJECT / COMPLETE CONFIRMATION MODAL ================= -->
+<div class="modal fade" [id]="globalStatus" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold">{{ getModalTitle(globalStatus) }}</h5>
+        <button type="button" class="btn-close" (click)="cancelModalAction(globalStatus)"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">{{ getModalMessage(globalStatus) }}</p>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" (click)="cancelModalAction(globalStatus)">Cancel</button>
+        <button type="button" class="btn btn-primary" (click)="confirmModalAction(globalStatus)">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ADOBE STYLE DIGITAL SIGNATURE MODAL ================= -->
+<div class="modal fade" id="adobeSignModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 600px;">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 8px;">
+
+      <div class="modal-header py-2 px-3 bg-light border-bottom">
+        <h6 class="modal-title fw-bold text-dark d-flex align-items-center gap-2 mb-0">
+          <i class="fa fa-certificate text-danger fs-5"></i> Sign with a Digital ID
+        </h6>
+        <button type="button" class="btn-close" (click)="closeAdobeSignModal()"></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <label class="form-label text-muted small fw-bold mb-1">SIGN AS (CHOOSE DIGITAL ID)</label>
+        <div class="input-group mb-3">
+          <span class="input-group-text bg-white"><i class="fa fa-id-card-o text-primary"></i></span>
+          <select class="form-select fw-semibold" [(ngModel)]="selectedCertificateIndex"
+            (change)="onCertificateChange()">
+            @for (cert of availableCertificates; track cert; let idx = $index) {
+            <option [value]="idx">
+              {{ cert.name || cert.Name }} ({{ cert.issuer || cert.Issuer || 'Personal Certificate' }})
+            </option>
+            }
+          </select>
+        </div>
+
+        <div class="border rounded p-2.5 bg-light mb-3 d-flex align-items-center justify-content-between">
+          <div>
+            <div class="fw-bold text-dark fs-6">{{ currentSigner?.name || signerName || 'No Certificate Selected' }}
+            </div>
+            <div class="small text-muted">
+              Issuer: {{ currentSigner?.issuer || 'Windows Certificate Store' }}
+              @if (currentSigner?.validTo) {
+              | Valid until: {{ currentSigner?.validTo }}
+              }
+            </div>
+          </div>
+          <span class="badge" [ngClass]="currentSigner?.name ? 'bg-success' : 'bg-warning text-dark'">
+            <i class="fa" [ngClass]="currentSigner?.name ? 'fa-check-circle' : 'fa-clock-o'"></i>
+            {{ currentSigner?.name ? 'Ready' : 'Checking' }}
+          </span>
+        </div>
+
+        <label class="form-label text-muted small fw-bold mb-1">APPEARANCE PREVIEW</label>
+        <div class="border p-3 rounded mb-3 bg-white position-relative overflow-hidden"
+          style="border: 1px solid #ced4da; min-height: 90px;">
+          <div class="position-absolute" style="top: 15px; left: 45%; opacity: 0.25; pointer-events: none;">
+            <svg width="60" height="60" viewBox="0 0 100 100">
+              <path d="M 10 80 Q 50 10 90 80 T 50 90" fill="none" stroke="#d9534f" stroke-width="4" />
+            </svg>
+          </div>
+
+          <div class="row align-items-center m-0">
+            <div class="col-6 ps-0 pe-2 border-end">
+              <div class="fw-bold text-dark" style="font-size: 14px; line-height: 1.2; text-transform: uppercase;">
+                {{ currentSigner?.name || signerName || 'OFFICIAL SIGNER' }}
+              </div>
+              <div class="text-muted" style="font-size: 9px;">Office of The Excise Commissioner</div>
+            </div>
+            <div class="col-6 ps-2 pe-0 text-dark" style="font-size: 9.5px; line-height: 1.35;">
+              <div>Digitally signed by {{ currentSigner?.name || signerName }}</div>
+              <div>Reason: Official Approval & Verification</div>
+              <div>Location: New Raipur</div>
+              <div class="text-muted">Date: {{ currentSignDate }} +05'30'</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert alert-info py-2 px-3 small d-flex align-items-center mb-0">
+          <i class="fa fa-info-circle me-2 fs-5"></i>
+          <span>Clicking <strong>Sign & Print</strong> will invoke the secure Hardware Token PIN dialog directly.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer bg-light py-2 px-3 border-top d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline-secondary px-3" (click)="closeAdobeSignModal()">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary px-4 d-inline-flex align-items-center gap-1"
+          [disabled]="isSigning || !currentSigner?.name" (click)="executeDigitalSign()">
+          <i class="fa" [ngClass]="isSigning ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+          {{ isSigning ? 'Verifying Hardware...' : 'Sign & Print' }}
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
