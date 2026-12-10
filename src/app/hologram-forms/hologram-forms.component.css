@@ -1,0 +1,60 @@
+.hf-page { max-width: 1250px; margin: 0 auto; }
+.hf-head { background: #fff; border-radius: 14px; padding: 18px 22px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+.hf-head h3 { font-weight: 700; color: #0f172a; }
+.hf-head p { color: #475569; font-size: 14px; }
+.hf-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.hf-tabs button { border: 1px solid #e2e8f0; background: #fff; color: #334155; border-radius: 10px; padding: 7px 16px; font-weight: 600; font-size: 14px; }
+.hf-tabs button.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.hf-count { background: #dc2626; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+.hf-card { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); overflow: hidden; }
+.hf-table th { font-size: 12px; color: #64748b; font-weight: 700; background: #f8fafc; }
+.hf-table td { vertical-align: middle; font-size: 14px; }
+.hf-tag { background: #eef2ff; color: #4338ca; border-radius: 6px; padding: 2px 8px; font-family: monospace; font-size: 13px; }
+
+.hf-back { position: fixed; inset: 0; background: rgba(15, 23, 42, .55); z-index: 1050; }
+.hf-modal { position: fixed; z-index: 1060; top: 3vh; left: 50%; transform: translateX(-50%); width: min(1000px, 96vw); max-height: 94vh;
+  background: #fff; border-radius: 14px; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
+.hf-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; }
+.hf-modal-body { padding: 16px 18px; overflow-y: auto; }
+.hf-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; height: 100%; }
+.hf-box-title { font-weight: 700; color: #1e3a8a; font-size: 14px; margin-bottom: 8px; }
+.hf-kv { display: flex; gap: 10px; font-size: 13px; padding: 3px 0; }
+.hf-kv span { color: #64748b; min-width: 170px; }
+.hf-kv b { color: #0f172a; font-weight: 600; }
+.hf-grid th { font-size: 12px; color: #334155; vertical-align: middle; }
+.hf-grid input { max-width: 140px; }
+
+/* ---------- Hindi letter (A4-like) ---------- */
+.hf-letter-wrap { background: #e2e8f0; padding: 16px; border-radius: 10px; }
+.hf-letter { background: #fff; width: 760px; max-width: 100%; margin: 0 auto; padding: 36px 44px; color: #111;
+  font-family: 'Nirmala UI', 'Mangal', 'Noto Sans Devanagari', 'Kokila', Arial, sans-serif; font-size: 15px; line-height: 1.75; }
+.hl-company { text-align: center; font-size: 24px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; font-family: Arial, sans-serif; }
+.hl-address { text-align: center; font-size: 16px; text-transform: uppercase; font-family: Arial, sans-serif; }
+.hl-rule { border-top: 3px double #333; margin: 10px 0 6px; }
+.hl-date { text-align: right; font-weight: 600; }
+.hl-to { margin: 10px 0 14px 30px; }
+.hl-to span { margin-left: 70px; }
+.hl-subject { margin: 6px 0 4px 30px; }
+.hl-body { text-align: justify; text-indent: 70px; margin: 6px 0; }
+.hl-table { width: 85%; margin: 14px auto; border-collapse: collapse; text-align: center; }
+.hl-table th, .hl-table td { border: 1px solid #333; padding: 6px 8px; }
+.hl-table th { font-weight: 600; }
+.hl-thanks { margin-left: 70px; }
+.hl-foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; }
+.hl-sign { text-align: center; }
+.hl-sign span { display: inline-block; margin-top: 30px; }
+.hl-verified { margin-top: 26px; padding-top: 8px; border-top: 1px dashed #94a3b8; font-size: 12px; color: #475569; text-align: center; }
+
+.hf-kind { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: #fef3c7; color: #92400e; vertical-align: middle; }
+.hf-kind.fl { background: #dbeafe; color: #1e40af; }
+.hf-pack { font-size: 11px; color: #64748b; font-weight: 600; margin-bottom: 2px; }
+
+/* paper-form look (Bhatia letter) */
+.hl-table td { height: 34px; }
+.hl-num { font-size: 16px; font-weight: 600; }
+.hl-table thead tr:first-child th { font-weight: 600; }
+
+/* like the paper form: the body starts under "प्रति", its first line under "आबकारी आयुक्त" */
+.hl-body { margin-left: 30px; text-indent: 70px; }
+.hl-thanks { margin-left: 100px; }
+.hl-table { margin-left: auto; margin-right: auto; }

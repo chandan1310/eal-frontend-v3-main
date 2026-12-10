@@ -1,0 +1,274 @@
+<app-po-challan-detail #docView></app-po-challan-detail>
+<app-application-preview [data]="previewData" (close)="previewData = null" (confirm)="confirmPreview()"></app-application-preview>
+<div class="app-layout-wrapper">
+  <div class="containerSide">
+    <app-sidebar></app-sidebar>
+  </div>
+
+  <div class="container-fluid px-3 px-md-4 py-4 mx-auto main-workspace">
+    <div class="row d-flex justify-content-center">
+      <div class="col-xl-10 text-center">
+
+        <div class="portal-header-zone mb-4">
+          <h4 class="portal-main-title">{{ title }}</h4>
+          <p class="portal-sub-title text-muted text-uppercase fw-bold small tracking-wider">WIZARD: Step {{ step + 1 }} / 2
+            · goes to {{ isBar ? 'your District office' : 'the Commissioner office' }}</p>
+        </div>
+
+        <div class="wizard-nav-container mb-4">
+          <div class="wizard-step-node" [class.active]="step === 0" [class.completed]="step > 0">
+            <div class="step-badge-circle"><i class="bi bi-building"></i></div>
+            <span class="step-badge-text">1. {{ isBar ? 'BAR / HOTEL DETAILS' : 'DISTRICT OFFICE DETAILS' }}</span>
+          </div>
+          <div class="wizard-step-connector"></div>
+          <div class="wizard-step-node" [class.active]="step === 1">
+            <div class="step-badge-circle"><i class="bi bi-file-earmark-text"></i></div>
+            <span class="step-badge-text">{{ step2Name }}</span>
+          </div>
+        </div>
+
+        <!-- ================= STEP 1 ================= -->
+        @if (step === 0) {
+        <div class="fade-in-animation">
+          <div class="card app-wrapper shadow p-3 p-md-4 border-0">
+            <form [formGroup]="s1" onsubmit="event.preventDefault()">
+              <div class="row g-4 match-height-container">
+                <div class="col-lg-6">
+                  <div class="ui-panel-card system-card h-100 p-4">
+                    <div class="group-caption-bar mb-4">
+                      <span class="caption-icon-tag"><i class="bi bi-alpha-a-circle-fill"></i></span>
+                      <span class="caption-text-tag">{{ isBar ? 'BAR / HOTEL DETAILS' : 'DISTRICT OFFICE DETAILS' }}</span>
+                      <span class="badge badge-system-profile ms-2">AUTO-LOADED PROFILE</span>
+                    </div>
+                    <div class="row g-3 text-start">
+                      <div class="col-12">
+                        <label class="ui-field-label">{{ isBar ? 'Bar / Hotel Name' : 'Office' }}</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <input type="text" formControlName="companyName" class="form-control ui-input-readonly" placeholder="Loading..." /></div>
+                      </div>
+                      <div class="col-12">
+                        <label class="ui-field-label">Address</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <input type="text" formControlName="address" class="form-control ui-input-readonly" placeholder="Loading..." /></div>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="ui-field-label">State</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <input type="text" formControlName="state" class="form-control ui-input-readonly" /></div>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="ui-field-label">District</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <select class="form-select ui-dropdown-readonly" formControlName="district">
+                            <option [ngValue]="null" disabled>District</option>
+                            @for (d of districts; track d.dist_id) { <option [ngValue]="d.dist_id">{{ d.dist_name }}</option> }
+                          </select></div>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="ui-field-label">PIN Code</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <input type="text" formControlName="pin" class="form-control ui-input-readonly" /></div>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="ui-field-label">Mode of Transport</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <input type="text" formControlName="modeOfTransport" class="form-control ui-input-readonly" /></div>
+                      </div>
+                      <div class="col-md-4">
+                        <label class="ui-field-label">Route</label>
+                        <div class="ui-readonly-box-icon"><i class="bi bi-lock-fill"></i>
+                          <input type="text" formControlName="route" class="form-control ui-input-readonly" /></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-6">
+                  <div class="ui-panel-card interactive-card h-100 p-4">
+                    <div class="group-caption-bar mb-2">
+                      <span class="caption-icon-tag color-blue"><i class="bi bi-beta-b-circle-fill"></i></span>
+                      <span class="caption-text-tag">AUTHORISED SIGNATORY &amp; APPLICANT METRICS</span>
+                    </div>
+                    <p class="text-muted text-start small mb-3 fw-semibold tracking-wide">PLEASE SELECT AUTHORISED PERSON:</p>
+
+                    <div class="row g-3 text-start">
+                      <div class="col-md-6">
+                        <label class="ui-field-label">Authorised Person Name <span class="text-danger">*</span></label>
+                        <select formControlName="authPersonName" class="form-select ui-dropdown-box" (change)="onPerson($event)">
+                          <option value="" disabled hidden>Select Authorised Person</option>
+                          @for (p of authorisedPersons; track p.AuthPersonId) { <option [value]="p.AuthPersonName">{{ p.AuthPersonName }}</option> }
+                        </select>
+                        @if (s1.get('authPersonName')?.touched && s1.get('authPersonName')?.invalid) {
+                        <div class="text-danger small mt-1">Authorised person is required.</div>
+                        }
+                      </div>
+                      <div class="col-md-6">
+                        <label class="ui-field-label">Authorised Person Mobile</label>
+                        <input type="text" formControlName="authPersonMobile" class="form-control ui-input-box bg-light" placeholder="Auto-filled" />
+                      </div>
+                      <div class="col-12">
+                        <label class="ui-field-label">Authorised Person Address</label>
+                        <input type="text" formControlName="authPersonAddres" class="form-control ui-input-box bg-light" placeholder="Auto-filled" />
+                      </div>
+                      <div class="col-md-6">
+                        <label class="ui-field-label">Father's Name</label>
+                        <input type="text" formControlName="PersonName" class="form-control ui-input-box bg-light" placeholder="Auto-filled" />
+                      </div>
+                      <div class="col-md-6">
+                        <label class="ui-field-label">Designation</label>
+                        <select formControlName="designation" class="form-select ui-dropdown-box bg-light">
+                          <option value="" disabled hidden>Auto-filled</option>
+                          @for (d of designations; track d) { <option [value]="d">{{ d }}</option> }
+                        </select>
+                      </div>
+                      <div class="col-12">
+                        <label class="ui-field-label">Applicant Photo</label>
+                        <div class="identity-avatar-view-box mt-1" [class.clickable]="!!photoPath" (click)="openPhoto()"
+                          [title]="photoPath ? 'Click to view photo' : 'Select an authorised person'">
+                          @if (imagePreview) { <img [src]="imagePreview" alt="Photo" class="avatar-img-circle" /> }
+                          @else { <div class="avatar-frame-circle"><i class="bi bi-person-fill text-muted" style="font-size:1.5rem"></i></div> }
+                          <span class="avatar-caption mt-2 d-block text-center text-muted small">{{ photoPath ? 'Click to view' : 'Applicant Photo' }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+        }
+
+        <!-- ================= STEP 2 ================= -->
+        @if (step === 1) {
+        <div class="fade-in-animation">
+
+          @if (isBar) {
+          <div class="card app-wrapper shadow p-3 p-md-4 border-0">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <h5 class="panel-section-title text-start m-0"><i class="bi bi-wallet2"></i> Challan Details</h5>
+              <small class="text-muted">Only challans with remaining balance are shown</small>
+            </div>
+            <div class="ui-table-scroll-container">
+              <table class="table table-bordered text-center custom-ui-table mb-0 align-middle">
+                <thead class="table-light-tint sticky-table-header">
+                  <tr><th style="width:55px"></th><th>Challan Date</th><th>Challan Number</th><th>Amount</th><th>Used</th><th>Remaining</th></tr>
+                </thead>
+                <tbody>
+                  @if (challanLoader) {
+                  <tr><td colspan="6" class="py-4"><div class="spinner-border text-primary" role="status"></div></td></tr>
+                  }
+                  @for (cd of challanData; track cd.ChallanNo) {
+                  <tr [class.table-active]="cd.isSelected">
+                    <td><input type="checkbox" class="form-check-input table-row-checkbox" [checked]="cd.isSelected" (change)="toggleChallan(cd, $event)" /></td>
+                    <td>{{ cd.ChallanDate | date:'dd/MM/yyyy' }}</td>
+                    <td><button type="button" class="btn btn-link p-0 fw-bold text-decoration-underline" (click)="docView.openChallan(cd.ChallanNo)">{{ cd.ChallanNo }}</button></td>
+                    <td class="fw-semibold">₹ {{ cd.Amount | number }}</td>
+                    <td class="text-muted">₹ {{ cd.UsedAmount | number }}</td>
+                    <td><span class="text-primary-tint font-semibold">₹ {{ cd.RemainingAmount | number }}</span></td>
+                  </tr>
+                  }
+                  @if (!challanLoader && challanData.length === 0) {
+                  <tr><td colspan="6" class="text-muted py-3"><b>No challan with remaining balance found.</b></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="ui-metrics-card mt-3 p-3 shadow-sm">
+              <div class="row align-items-center text-center g-2">
+                <div class="col-md-6 metric-border">
+                  <div class="metric-desc">SELECTED CHALLAN AMOUNT</div>
+                  <div class="metric-val text-primary-tint">₹ {{ totalChallanAmount | number }}</div>
+                </div>
+                <div class="col-md-6">
+                  <div class="metric-desc">PERMISSIBLE HOLOGRAM VOLUME</div>
+                  <div class="metric-val text-success-custom">{{ permissibleLabels | number }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          }
+
+          <div class="card app-wrapper shadow p-3 p-md-4 border-0 demand-card" [class.mt-4]="isBar">
+            <div class="demand-head">
+              <div class="demand-title"><i class="fa fa-pencil-square-o me-2"></i> Enter Demand</div>
+              @if (isBar) {
+              <div class="demand-info"><span>You can apply for <strong class="text-success-custom">{{ permissibleLabels | number }}</strong> EAL</span></div>
+              } @else {
+              <div class="demand-info"><span>Label stock for the bars of your district – no purchase order or challan needed</span></div>
+              }
+            </div>
+            <form [formGroup]="s2" onsubmit="event.preventDefault()">
+              <div class="table-responsive demand-table-wrap">
+                <table class="table table-bordered align-middle text-center custom-ui-table mb-0">
+                  <thead class="table-light-tint">
+                    <tr><th class="text-start ps-4">EAL Type</th><th class="demand-qty-col">EAL Quantity</th>@if (!isBar) { <th style="width:60px"></th> }</tr>
+                  </thead>
+                  <tbody formArrayName="quantities">
+                    @for (row of quantities.controls; track row; let i = $index) {
+                    <tr [formGroupName]="i">
+                      <td class="p-3 text-start ps-4">
+                        @if (isBar) {
+                        <span class="badge fs-6 px-3 py-2" [ngClass]="typeClass(row.get('ealType')?.value)">{{ typeName(row.get('ealType')?.value) }}</span>
+                        } @else {
+                        <select class="form-select ui-dropdown-box la-type" formControlName="ealType" (change)="row.get('quantity')?.updateValueAndValidity()">
+                          @for (e of typesFor(i); track e.Id) { <option [ngValue]="e.Id">{{ typeName(e.Id) }}</option> }
+                        </select>
+                        }
+                      </td>
+                      <td class="p-3">
+                        <input type="number" formControlName="quantity" class="form-control ui-input-box text-center font-semibold mx-auto"
+                          style="max-width:220px" [placeholder]="'e.g. ' + (ruleFor(row.get('ealType')?.value).MinApplyQty | number)"
+                          [ngClass]="{'is-invalid': row.get('quantity')?.touched && row.get('quantity')?.invalid}" />
+                        @if (row.get('quantity')?.touched && row.get('quantity')?.invalid) {
+                        <div class="invalid-feedback d-block text-center mt-1">{{ qtyError(row) }}</div>
+                        }
+                      </td>
+                      @if (!isBar) {
+                      <td><button type="button" class="btn btn-sm btn-outline-danger" [disabled]="quantities.length === 1" (click)="removeRow(i)" title="Remove"><i class="fa fa-trash"></i></button></td>
+                      }
+                    </tr>
+                    }
+                  </tbody>
+                </table>
+                @if (canAddRow) {
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" (click)="addRow()"><i class="fa fa-plus me-1"></i> Add another EAL type</button>
+                }
+                <div class="la-total">Total demand: <b>{{ totalDemand | number }}</b> labels</div>
+              </div>
+
+              <div class="legal-framework-notice p-3 w-100 mt-3 text-start">
+                <div class="form-check d-flex align-items-start">
+                  <input class="form-check-input real-checkbox me-3 mt-1" type="checkbox" id="laDecl" formControlName="declaration" />
+                  <label class="form-check-label legal-notice-text" for="laDecl">
+                    I hereby declare that the information provided above is true and correct to the best of my knowledge and belief.
+                    If any information is found to be incorrect or concealed, my application may be rejected.
+                  </label>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          @if (problem) { <div class="la-problem mt-3"><i class="fa fa-info-circle me-1"></i> {{ problem }}</div> }
+        </div>
+        }
+
+        <!-- ================= NAVIGATION ================= -->
+        <div class="wizard-buttons d-flex align-items-center mt-4">
+          @if (step === 1) { <button class="btn btn-ui-nav-outline" (click)="prev()">Previous</button> }
+          <div class="ms-auto">
+            @if (step === 0) {
+            <button class="btn btn-ui-nav-primary" (click)="next()" [disabled]="!s1.valid">Next</button>
+            } @else {
+            <button class="btn btn-ui-nav-outline me-2" (click)="openPreview()" [disabled]="!!problem || saving" title="See the full application before submitting">
+              <i class="fa fa-eye me-1"></i> Preview
+            </button>
+            <button class="btn btn-ui-nav-success" (click)="save()" [disabled]="!!problem || saving">{{ saving ? 'Submitting…' : 'Submit' }}</button>
+            }
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>

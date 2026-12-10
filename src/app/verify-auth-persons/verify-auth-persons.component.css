@@ -1,0 +1,62 @@
+.supplier-card {
+  transition: all 0.3s ease;
+  border: 1px solid #eef2f6 !important;
+}
+
+.supplier-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 25px rgba(20, 51, 102, 0.08) !important;
+  border-color: #143366 !important;
+}
+
+.view-btn {
+  transition: all 0.2s ease-in-out;
+}
+
+.view-btn:hover {
+  background-color: #1e4d8c !important;
+  transform: scale(1.02);
+}
+/* ===== verification workflow ===== */
+.apv-chain { background: #fff; border: 1px solid #e3e8f0; border-radius: 12px; padding: 12px 16px; }
+.apv-chain-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 0; }
+.apv-step { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #94a3b8; white-space: nowrap; }
+.apv-dot { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; color: #64748b; font-size: 11px; }
+.apv-step.mine { color: #334155; }
+.apv-step.me { color: #4f46e5; }
+.apv-step.me .apv-dot { background: #4f46e5; color: #fff; box-shadow: 0 0 0 4px rgba(79,70,229,.18); }
+.apv-step.me small { background: #eef2ff; color: #4f46e5; border-radius: 10px; padding: 1px 7px; font-size: 10px; font-weight: 700; }
+.apv-step.start .apv-dot { background: #e0f2fe; color: #0369a1; }
+.apv-step.end .apv-dot { background: #dcfce7; color: #15803d; }
+.apv-bar { width: 26px; height: 2px; background: #cbd5e1; margin: 0 8px; }
+.apv-levels { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e3e8f0; }
+
+.apv-tabs { display: flex; gap: 4px; background: #e9eef8; border-radius: 12px; padding: 5px; }
+.apv-tabs button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 9px 12px; font-weight: 600; color: #64748b; }
+.apv-tabs button.on { background: #fff; color: #1d4ed8; box-shadow: 0 1px 4px rgba(15,23,42,.08); }
+
+.apv-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 1060; }
+.apv-modal { position: fixed; top: 4vh; left: 50%; transform: translateX(-50%); width: min(960px, 94vw); max-height: 92vh; background: #f8fafc;
+  border-radius: 14px; z-index: 1070; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(15,23,42,.25); }
+.apv-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: #fff; border-bottom: 1px solid #e5e9f0; border-radius: 14px 14px 0 0; }
+.apv-x { width: 34px; height: 34px; border: 0; border-radius: 8px; background: #f1f4f9; color: #64748b; }
+.apv-modal-body { overflow-y: auto; padding: 16px 20px; }
+.apv-card { background: #fff; border: 1px solid #e3e8f0; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.apv-card-top { display: flex; gap: 14px; }
+.apv-photo { width: 84px; height: 84px; border-radius: 10px; object-fit: cover; border: 1px solid #e3e8f0; cursor: pointer; flex-shrink: 0; background: #f1f5f9; }
+.min-w-0 { min-width: 0; }
+.apv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; }
+.apv-grid > div { background: #f7f9fc; border-radius: 6px; padding: 5px 9px; min-width: 0; }
+.apv-grid > div.wide { grid-column: 1 / -1; }
+.apv-grid small { display: block; font-size: 11px; color: #6b7a90; }
+.apv-grid b { display: block; font-size: 13px; word-break: break-word; }
+.apv-history { margin-top: 12px; border-top: 1px dashed #e3e8f0; padding-top: 10px; }
+.apv-h-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #f1f4f9; }
+.apv-mini { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.apv-mini-step { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 12px; background: #eef1f6; color: #64748b; }
+.apv-mini-step.s-done { background: #dcfce7; color: #15803d; }
+.apv-mini-step.s-current { background: #e0e7ff; color: #4338ca; }
+.apv-mini-step.s-returned { background: #fef3c7; color: #92400e; }
+.apv-mini-step.s-rejected { background: #fee2e2; color: #b91c1c; }
+.apv-mini-bar { width: 16px; height: 2px; background: #cbd5e1; margin: 0 4px; }
+.apv-actions { margin-top: 12px; border-top: 1px solid #eef1f6; padding-top: 10px; }
